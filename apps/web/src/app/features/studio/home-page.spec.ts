@@ -289,6 +289,79 @@ describe('the project Home', () => {
     expect(alertOf(harness)).toContain('Some of these checks failed.');
   });
 
+  // The four codes the frame reads as not connected (the shell's NOT_CONNECTED_CODES): step 1 is next,
+  // and it is not a failed check, so no alert shows.
+  it.each([
+    'PROVIDER_NOT_CONFIGURED',
+    'PROVIDER_UNREACHABLE',
+    'PROVIDER_UNAUTHORIZED',
+    'PROVIDER_MODEL_NOT_FOUND',
+  ])('HP10 a provider that cannot answer (%s) makes step 1 the next step, and the other steps still say what they know', async (code) => {
+    const { doubles, providers } = bookDoubles();
+    seedBook(doubles, {
+      chapters: CHAPTERS,
+      connected: true,
+      conversations: 1,
+      pending: 2,
+    });
+    doubles.api.fail(
+      'GET',
+      EFFECTIVE_MODEL_PATH,
+      new ApiError(503, code, 'The provider did not answer.'),
+    );
+    const harness = await renderRoute('/projects/b1/home', providers);
+
+    await vi.waitFor(() => {
+      expect(stepsOf(harness)[0]?.detail).toBe(
+        'The assistant cannot answer until this works.',
+      );
+    }, LOAD_WAIT);
+    const steps = stepsOf(harness);
+    expect(steps[0]).toMatchObject({ done: false, next: true, href: '/providers' });
+    expect(steps.slice(1).some((step) => step.next)).toBe(false);
+    expect(alertOf(harness)).toBe('');
+    expect(steps[1]?.detail).toBe('150 words so far');
+    expect(steps[3]?.detail).toBe('2 waiting for you');
+  });
+
+  it('HP11 while the assistant check is pending, the rest of the page is usable and nothing is highlighted', async () => {
+    const { doubles, book, providers } = bookDoubles();
+    seedBook(doubles, {
+      chapters: CHAPTERS,
+      connected: true,
+      conversations: 1,
+      pending: 2,
+    });
+    book.holdRoute(EFFECTIVE_MODEL_PATH);
+    const harness = await renderRoute('/projects/b1/home', providers);
+
+    await vi.waitFor(() => {
+      expect(stepsOf(harness)[1]?.detail).toBe('150 words so far');
+      expect(stepsOf(harness)[3]?.detail).toBe('2 waiting for you');
+    }, LOAD_WAIT);
+    const pending = stepsOf(harness);
+    expect(pending[0]?.detail).toBe('Checking the assistant…');
+    expect(pending.some((step) => step.next)).toBe(false);
+    expect(alertOf(harness)).toBe('');
+    expect(
+      rootOf(harness).querySelector<HTMLAnchorElement>('a.solid')?.getAttribute(
+        'href',
+      ),
+    ).toBe('/projects/b1/write');
+
+    book.releaseRoute(EFFECTIVE_MODEL_PATH, {
+      choice: { providerId: 'mock', model: 'gemma3' },
+      source: 'app',
+      contextSize: 8192,
+    });
+    await vi.waitFor(() => {
+      expect(stepsOf(harness)[0]?.detail).toBe(
+        'Connected. The assistant can answer.',
+      );
+    }, LOAD_WAIT);
+    expect(stepsOf(harness)[3]?.next).toBe(true);
+  });
+
   it('HP9 the page links to all pages and notes, and to the story maps', async () => {
     const { doubles, providers } = bookDoubles();
     seedBook(doubles, { chapters: CHAPTERS, connected: true });

@@ -93,7 +93,7 @@ describe('the Studio state: the palette and the events of the book', () => {
       expect(frame.root.textContent).toContain('2 chapters');
     }, LOAD_WAIT);
 
-    openGoAnywhere();
+    await openGoAnywhere();
     await vi.waitFor(() => {
       expect(chapterLabels()).toEqual([
         'Chapter: The Storm',
@@ -137,7 +137,7 @@ describe('the Studio state: the palette and the events of the book', () => {
     await vi.waitFor(() => {
       expect(frame.router.url).toBe('/projects/b2/home');
     }, LOAD_WAIT);
-    openGoAnywhere();
+    await openGoAnywhere();
     await vi.waitFor(() => {
       expect(chapterLabels()).toEqual(['Chapter: Elsewhere']);
     }, LOAD_WAIT);
@@ -157,7 +157,7 @@ describe('the Studio state: the palette and the events of the book', () => {
     });
     await frame.settle();
 
-    openGoAnywhere();
+    await openGoAnywhere();
     await vi.waitFor(() => {
       expect(chapterLabels()).toEqual([
         'Chapter: The Storm, Revised',

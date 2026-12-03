@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shell/api-error';
+import { EFFECTIVE_MODEL_PATH } from '../../shell/providers-copies';
 import {
   restoreMatchMedia,
   stubMatchMedia,
@@ -351,18 +352,47 @@ describe('the writing view: focus, the assistant and the suggestions', () => {
     },
   );
 
-  it('W12 a book whose assistant is not connected shows the warning, with a link to set one up', async () => {
-    const { providers } = setUp({ connected: false });
+  // The four codes the frame reads as not connected (the shell's NOT_CONNECTED_CODES).
+  it.each([
+    'PROVIDER_NOT_CONFIGURED',
+    'PROVIDER_UNREACHABLE',
+    'PROVIDER_UNAUTHORIZED',
+    'PROVIDER_MODEL_NOT_FOUND',
+  ])(
+    'W12 a book whose assistant is not connected (%s) shows the warning, with a link to set one up',
+    async (code) => {
+      const { doubles, providers } = setUp();
+      doubles.api.fail(
+        'GET',
+        EFFECTIVE_MODEL_PATH,
+        new ApiError(409, code, 'The app default cannot answer.'),
+      );
+      const harness = await renderRoute('/projects/b1/write', providers);
+
+      await vi.waitFor(() => {
+        expect(rootOf(harness).querySelector('p.warn')?.textContent).toContain(
+          'The assistant is not connected yet.',
+        );
+      }, LOAD_WAIT);
+      const setup = rootOf(harness).querySelector<HTMLAnchorElement>('p.warn a');
+      expect(setup?.textContent?.trim()).toBe('Set one up');
+      expect(setup?.getAttribute('href')).toBe('/providers');
+    },
+  );
+
+  it('W12b a check that fails for another reason claims nothing: no warning', async () => {
+    const { doubles, providers } = setUp();
+    doubles.api.fail(
+      'GET',
+      EFFECTIVE_MODEL_PATH,
+      new ApiError(500, 'SERVER', 'Boom.'),
+    );
     const harness = await renderRoute('/projects/b1/write', providers);
 
     await vi.waitFor(() => {
-      expect(rootOf(harness).querySelector('p.warn')?.textContent).toContain(
-        'The assistant is not connected yet.',
-      );
+      expect(readingOf(harness)).toContain('The Storm');
     }, LOAD_WAIT);
-    const setup = rootOf(harness).querySelector<HTMLAnchorElement>('p.warn a');
-    expect(setup?.textContent?.trim()).toBe('Set one up');
-    expect(setup?.getAttribute('href')).toBe('/providers');
+    expect(rootOf(harness).querySelector('p.warn')).toBeNull();
   });
 
   it('W13 the suggestions waiting link to the review page', async () => {
