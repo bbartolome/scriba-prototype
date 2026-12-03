@@ -1,12 +1,17 @@
 import { ApplicationRef, inject, type Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Router } from '@angular/router';
+import type { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API_CLIENT, EXTRA_PLACES, PublishedPlaces } from '../../shell';
 import {
   ACTIVE_PROJECT_PATH,
   PROJECTS_PATH,
 } from '../../shell/project-store-copies';
-import { restoreMatchMedia } from '../../shell/testing/match-media';
+import {
+  restoreMatchMedia,
+  stubMatchMedia,
+} from '../../shell/testing/match-media';
 import type { ShellTestDoubles } from '../../shell/testing/test-doubles';
 import {
   openGoAnywhere,
@@ -14,16 +19,21 @@ import {
   renderFrame,
   type FrameFixture,
 } from '../../shell/testing/frame-harness';
+import { BookState } from './book-state';
 import {
   AGENT_CONVERSATIONS,
   type BookFakes,
   bookDoubles,
+  buttonNamed,
   type ChapterSeed,
   chapterText,
+  renderRoute,
   respondManuscript,
+  rootOf,
   seedBook,
+  settle,
 } from './testing/book-fakes';
-import { pendingListPath } from './studio-contract';
+import { MANUSCRIPT_PATH, pendingListPath } from './studio-contract';
 
 /** Lazy routes load in a moment, so a wait gives them up to five seconds. */
 const LOAD_WAIT = { timeout: 5000 };
@@ -228,5 +238,101 @@ describe('the Studio state: the palette and the events of the book', () => {
     await vi.waitFor(() => {
       expect(homeSteps(frame.root)[2]?.next).toBe(false);
     }, LOAD_WAIT);
+  });
+});
+
+/** The manuscript reads the state has made so far. */
+function manuscriptReads(doubles: ShellTestDoubles): number {
+  return doubles.api.requests.filter(
+    (request) => request.path === MANUSCRIPT_PATH,
+  ).length;
+}
+
+/** The text of the rendered route, with its bindings applied first. */
+function textOf(harness: RouterTestingHarness): string {
+  harness.detectChanges();
+  return rootOf(harness).textContent ?? '';
+}
+
+const BOOK_A: readonly ChapterSeed[] = [
+  { path: 'drafts/a1.md', words: 100, status: 'draft' },
+  { path: 'drafts/a2.md', words: 100, status: 'draft' },
+  { path: 'drafts/a3.md', words: 100, status: 'draft' },
+];
+
+const BOOK_B: readonly ChapterSeed[] = [
+  { path: 'drafts/b1.md', words: 40, status: 'draft' },
+];
+
+describe('the book on a project switch', () => {
+  beforeEach(() => {
+    stubMatchMedia(1280, 800);
+  });
+
+  it('B6 the switch page reads no book, and Home shows the switched-to book after Switch', async () => {
+    const { doubles, providers } = bookDoubles();
+    seedBook(doubles, { project: 'a', title: 'Book A', chapters: BOOK_A });
+    doubles.api.respond('GET', PROJECTS_PATH, {
+      projects: [
+        { id: 'a', title: 'Book A', active: true, status: 'ok' },
+        { id: 'b', title: 'Book B', active: false, status: 'ok' },
+      ],
+    });
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'b' });
+
+    const harness: RouterTestingHarness = await renderRoute(
+      '/projects/b/switch?to=%2Fhome',
+      providers,
+    );
+    TestBed.inject(BookState);
+    await settle(harness);
+
+    // The URL's project (b) is not the active one (a) yet, so no book is read: a's book is not b's.
+    expect(manuscriptReads(doubles)).toBe(0);
+
+    // Once the switch is made the server has b active: the route guard and the reads answer for b.
+    doubles.api.respond('GET', ACTIVE_PROJECT_PATH, { active: 'b' });
+    respondManuscript(doubles, BOOK_B);
+    doubles.api.respond('GET', pendingListPath('b'), { changes: [] });
+    buttonNamed(rootOf(harness), 'Switch').click();
+    await vi.waitFor(() => {
+      expect(TestBed.inject(Router).url).toBe('/projects/b/home');
+    }, LOAD_WAIT);
+    await settle(harness);
+    // Home is for b, but the frame has not yet read b as the active project, so no book is read.
+    expect(manuscriptReads(doubles)).toBe(0);
+
+    // The event comes as the server sends it after the switch.
+    doubles.events.push({
+      module: 'project-store',
+      type: 'project-switched',
+      data: { from: 'a', to: 'b' },
+    });
+    await settle(harness);
+
+    await vi.waitFor(() => {
+      expect(textOf(harness)).toContain('Book B');
+      expect(textOf(harness)).toContain('40 words · 1 chapter');
+    }, LOAD_WAIT);
+    expect(textOf(harness)).not.toContain('Book A');
+    expect(textOf(harness)).not.toContain('300 words');
+  });
+
+  it('B7 a project-switched event reads the open book again, even when the switch is to the same project', async () => {
+    const { doubles, providers } = bookDoubles();
+    seedBook(doubles, { project: 'a', title: 'Book A', chapters: BOOK_A });
+    const harness = await renderRoute('/projects/a/home', providers);
+    await settle(harness);
+    const before = manuscriptReads(doubles);
+    expect(before).toBeGreaterThan(0);
+
+    doubles.events.push({
+      module: 'project-store',
+      type: 'project-switched',
+      data: { from: 'a', to: 'a' },
+    });
+    await settle(harness);
+
+    expect(manuscriptReads(doubles)).toBeGreaterThan(before);
   });
 });

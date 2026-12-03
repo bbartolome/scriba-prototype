@@ -10,8 +10,15 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { SseEnvelope } from '@bbartolome/scriba-contracts/platform';
 import { catchError, finalize, from, map, mergeMap, of } from 'rxjs';
-import { API_CLIENT, SSE_CLIENT, type Place } from '../../shell';
-import { PlacesService, PublishedPlaces } from '../../shell/places';
+import {
+  ActiveProjectSignal,
+  API_CLIENT,
+  SSE_CLIENT,
+  type Place,
+} from '../../shell';
+import { ActiveBook } from '../../shell/active-book';
+import { isProjectSwitchedData } from '../../shell/project-switch-follow';
+import { PublishedPlaces } from '../../shell/places';
 import {
   PROJECTS_PATH,
   projectFilePath,
@@ -72,11 +79,22 @@ export class BookState {
   private readonly api = inject(API_CLIENT);
   private readonly events = inject(SSE_CLIENT);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly places = inject(PlacesService);
+  private readonly openProject = inject(ActiveProjectSignal).projectId;
+  private readonly activeBook = inject(ActiveBook);
   private readonly published = inject(PublishedPlaces);
 
-  /** The project the state is for: the open project, or the server's active one. */
-  readonly projectId = this.places.projectId;
+  /**
+   * The project the state is for. The server's reads answer for its active project, so the state is for the
+   * URL's project only while that project is the active one. Until then (on a Switch page, or between a Switch
+   * and the server's answer) it is undefined and the state stays loading. Outside a project URL it is the
+   * active project.
+   */
+  readonly projectId = computed<string | undefined>(() => {
+    const active = this.activeBook.activeId() ?? undefined;
+    const open = this.openProject();
+    if (open === undefined) return active;
+    return open === active ? open : undefined;
+  });
 
   /** The manuscript: its files in order, and the word totals. */
   readonly manuscript = signal<ReadState<ManuscriptReadout>>({
@@ -170,9 +188,18 @@ export class BookState {
     this.readGenre();
   }
 
-  /** Starts the state for a project: the old answers are dropped, and the book is read again. */
+  /** Starts the state for a project, unless the state is already for it. */
   private open(project: string | undefined): void {
     if (project === this.loadedFor) return;
+    this.start(project);
+  }
+
+  /**
+   * Drops the old answers and reads the book again. An undefined project reads nothing, and the state stays
+   * loading. A start for the project the state already has is still a new read: the generation moves on, so
+   * the replies to the earlier reads are dropped.
+   */
+  private start(project: string | undefined): void {
     this.loadedFor = project;
     this.generation++;
     this.titles.set(new Map());
@@ -303,8 +330,24 @@ export class BookState {
     });
   }
 
+  /**
+   * The server switched its active project, so its reads answer for the new one. The state starts again for the
+   * URL's project when that is the new active project, read again even when it was the state's project already.
+   * Otherwise it waits (loading) until the URL's project is the active one: ActiveBook reads the new active id on
+   * the same event, and the state then opens the URL's project.
+   */
+  private onSwitched(data: unknown): void {
+    if (!isProjectSwitchedData(data)) return;
+    const project = this.projectId();
+    this.start(project === data.to ? project : undefined);
+  }
+
   /** A project-store event of the open book: a changed file, or a change of the suggestions. */
   private onProjectStore(envelope: SseEnvelope): void {
+    if (envelope.type === 'project-switched') {
+      this.onSwitched(envelope.data);
+      return;
+    }
     const project = this.loadedFor;
     if (project === undefined || eventProjectOf(envelope.data) !== project) {
       return;
