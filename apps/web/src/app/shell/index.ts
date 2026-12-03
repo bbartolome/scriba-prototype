@@ -10,8 +10,10 @@ export { ThemeToggle } from './theme-toggle';
 export { DeviceClassService, deviceClassGuard } from './device-class';
 export { ActiveProjectSignal } from './project-scope';
 // The palette's extension point: a feature provides its extra places as a signal, from the composition root.
-export { EXTRA_PLACES } from './places';
+// A feature that loads later publishes its places through PublishedPlaces, which the root wires to EXTRA_PLACES.
+export { EXTRA_PLACES, PublishedPlaces } from './places';
 export type { Place } from './places';
+export { AssistantReadiness } from './assistant-readiness';
 export { MarkdownPreview } from './markdown-preview';
 export { DiffView } from './diff-view';
 export { MarkdownEditor } from './markdown-editor';

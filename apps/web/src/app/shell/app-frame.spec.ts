@@ -34,8 +34,9 @@ function topBar(root: HTMLElement): HTMLElement {
   return bar;
 }
 
+/** The home link: the frame's `a.home`, whatever its target is (the landing, or the book's Home). */
 function homeOf(root: HTMLElement): HTMLAnchorElement {
-  const home = root.querySelector<HTMLAnchorElement>('app-frame a[href="/"]');
+  const home = root.querySelector<HTMLAnchorElement>('app-frame a.home');
   if (!home) throw new Error('no home link');
   return home;
 }
@@ -135,11 +136,20 @@ describe('app frame: one top bar on every screen', () => {
     expect(homeText(frame.root)).toBe('Scriba');
   });
 
-  it('F7 the home link goes to the root path', async () => {
+  it('F7 with no book open, the home link goes to the landing path', async () => {
     const doubles = createShellTestDoubles();
     respondNoBook(doubles);
     const frame = await renderFrame(doubles, 390, 844);
     expect(homeOf(frame.root).getAttribute('href')).toBe('/');
+  });
+
+  it("F7b with a book open, the home link goes to the book's Home (SHL-26)", async () => {
+    const doubles = createShellTestDoubles();
+    respondBook(doubles, 'b1', 'First');
+    const frame = await renderFrame(doubles, 390, 844);
+    await vi.waitFor(() => {
+      expect(homeOf(frame.root).getAttribute('href')).toBe('/projects/b1/home');
+    }, LOAD_WAIT);
   });
 });
 

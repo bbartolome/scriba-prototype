@@ -82,8 +82,9 @@ describe('landing', () => {
     doubles.api.respond('GET', SETUP_STATUS_ROUTE, complete);
     doubles.api.respond('GET', ACTIVE_PROJECT_ROUTE, { active: 'a' });
     await router.navigateByUrl('/');
+    // An active project opens its Home (SHL-26), not its chat.
     await vi.waitFor(
-      () => expect(router.url).toBe('/projects/a/chat'),
+      () => expect(router.url).toBe('/projects/a/home'),
       LOAD_WAIT,
     );
     expect(activeReads()).toBeGreaterThan(0);

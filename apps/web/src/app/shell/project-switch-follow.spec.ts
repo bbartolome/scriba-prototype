@@ -84,7 +84,7 @@ describe('project switch follower', () => {
     expect(router.url).toBe('/settings');
   });
 
-  it('a project-switched event moves a switch page with an invalid to to the bare id', async () => {
+  it('a project-switched event moves a switch page with an invalid to to the project Home', async () => {
     const doubles = createShellTestDoubles();
     doubles.api.respond('GET', ACTIVE_PROJECT_ROUTE, { active: 'a' });
     const fixture = await render(doubles);
@@ -101,7 +101,8 @@ describe('project switch follower', () => {
     });
     await fixture.whenStable();
 
-    expect(router.url).toBe('/projects/c');
+    // A project with no child path opens its Home (SHL-26).
+    expect(router.url).toBe('/projects/c/home');
   });
 
   it('E5 the hand-written guard agrees with the contract', () => {

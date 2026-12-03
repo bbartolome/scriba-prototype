@@ -205,6 +205,8 @@ describe('go anywhere: the places', () => {
     await openWithShortcut(frame);
 
     expect(labelsOf()).toEqual([
+      'Home: what to do next',
+      'Read my chapters',
       'Ask the assistant',
       'Review suggestions',
       'Edit pages and notes',

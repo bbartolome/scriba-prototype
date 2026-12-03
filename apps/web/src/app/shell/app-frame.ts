@@ -17,10 +17,14 @@ import { PlacesService, type Place } from './places';
 import { StudioMenu } from './studio-menu';
 
 /**
- * Where the home button goes. It is the only place that names the home target. A later unit points it
- * at the Home page.
+ * Where the home button goes: the active book's Home page (SHL-26), or the landing page `/` while no
+ * book is active or its id is not known yet. It is the only place that names the home targets.
  */
-export const HOME_HREF = '/';
+export function homeHrefOf(activeId: string | null | undefined): string {
+  return activeId === null || activeId === undefined
+    ? '/'
+    : `/projects/${encodeURIComponent(activeId)}/home`;
+}
 
 /** The name shown in the home button when no project is active or its title is not known. */
 const FALLBACK_TITLE = 'Scriba';
@@ -146,7 +150,7 @@ function isEditable(target: EventTarget | null): boolean {
   template: `
     <header class="bar">
       <app-studio-menu />
-      <a class="home" [routerLink]="home">
+      <a class="home" [routerLink]="home()">
         <mat-icon aria-hidden="true">home</mat-icon>
         <span class="book">{{ title() }}</span>
       </a>
@@ -184,7 +188,8 @@ export class AppFrame {
   private readonly book = inject(ActiveBook);
   private readonly document = inject(DOCUMENT);
 
-  protected readonly home = HOME_HREF;
+  /** The home link's target: the active book's Home, or the landing page. */
+  protected readonly home = computed(() => homeHrefOf(this.book.activeId()));
   protected readonly phone = computed(
     () => this.devices.deviceClass() === 'phone',
   );

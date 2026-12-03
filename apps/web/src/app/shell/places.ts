@@ -30,6 +30,24 @@ export interface SetupItem extends Place {
 }
 
 /**
+ * The places a feature publishes for the palette. The composition root provides EXTRA_PLACES from this
+ * holder, so the Shell reads a feature's places without importing the feature. A feature that loads
+ * later (lazily, from the composition root) publishes its places here, and the palette follows them.
+ */
+@Injectable({ providedIn: 'root' })
+export class PublishedPlaces {
+  private readonly published = signal<readonly Place[]>([]);
+
+  /** The places published now. */
+  readonly places = this.published.asReadonly();
+
+  /** Replaces the published places. */
+  publish(places: readonly Place[]): void {
+    this.published.set(places);
+  }
+}
+
+/**
  * Extra places a later unit adds to the palette, as a signal. A feature that has entries of its own
  * (for example, one per chapter) provides a signal of them here, from the composition root, so the
  * Shell never imports the feature. The default is no extra places.

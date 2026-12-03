@@ -11,7 +11,7 @@ import { API_CLIENT } from './tokens';
 
 /**
  * The landing page at `/`. It sends the user to setup while setup is incomplete, and otherwise to
- * the active project's chat, or to the project list when no project is active. It shows the
+ * the active project's Home (SHL-26), or to the project list when no project is active. It shows the
  * platform version and health while it loads.
  */
 @Component({
@@ -72,7 +72,7 @@ export class LandingPage {
         const target =
           active === null
             ? '/projects'
-            : `/projects/${encodeURIComponent(active)}/chat`;
+            : `/projects/${encodeURIComponent(active)}/home`;
         void this.router.navigateByUrl(target, { replaceUrl: true });
       },
     );

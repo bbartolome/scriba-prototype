@@ -43,6 +43,12 @@ export class AssistantReadiness {
   /** The state now. It starts as `unknown`, so nothing is claimed until a read answers. */
   readonly state = signal<AssistantState>('unknown');
 
+  /**
+   * True once a read has settled, with any answer. A page uses it to tell "still checking" from "could not
+   * check" (the Studio's Home), since `unknown` covers both.
+   */
+  readonly answered = signal(false);
+
   constructor() {
     this.reads
       .pipe(
@@ -54,7 +60,10 @@ export class AssistantReadiness {
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((state) => this.state.set(state));
+      .subscribe((state) => {
+        this.state.set(state);
+        this.answered.set(true);
+      });
 
     this.refresh();
     this.router.events

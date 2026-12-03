@@ -4,6 +4,7 @@ import {
 } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EMPTY } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appConfig } from '../app.config';
 import { MarkdownPreview } from './index';
@@ -43,7 +44,15 @@ beforeEach(async () => {
   await TestBed.configureTestingModule({
     providers: [
       ...appConfig.providers,
-      { provide: SSE_CLIENT, useValue: { start: () => undefined } },
+      // The boot reads the Shell and the Studio start subscribe to these; the stub has no events.
+      {
+        provide: SSE_CLIENT,
+        useValue: {
+          start: () => undefined,
+          stream: () => EMPTY,
+          reconcile$: EMPTY,
+        },
+      },
       provideHttpClientTesting(),
     ],
   }).compileComponents();
@@ -259,7 +268,17 @@ describe('criterion 2: fixtures with script, handlers or javascript: links rende
 describe('supplementary', () => {
   it('renders from the string alone, with no HTTP request', async () => {
     await render(LF);
-    TestBed.inject(HttpTestingController).verify();
+    // The app's boot reads are the only requests: the frame's active-book read, which the Studio's
+    // state shares (SHL-26). The preview itself makes none.
+    const httpMock = TestBed.inject(HttpTestingController);
+    const open = httpMock.match(() => true);
+    expect(
+      open.every(
+        (request) => request.request.url === '/api/project-store/active',
+      ),
+    ).toBe(true);
+    open.forEach((request) => request.flush({ active: null }));
+    httpMock.verify();
   });
 });
 

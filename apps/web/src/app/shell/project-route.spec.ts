@@ -282,7 +282,7 @@ describe('project route', () => {
   }, 15000);
 
   it.each(['x', '/../../settings'])(
-    'an invalid to (%s) is treated as empty: Go goes to the active root, Switch to the id alone',
+    "an invalid to (%s) is treated as empty: Go goes to the active project's Home, Switch to the id alone",
     async (to) => {
       const doubles = createShellTestDoubles();
       seed(doubles, 'a');
@@ -295,8 +295,12 @@ describe('project route', () => {
         expect(hasButton(harness, 'Go to the active project')).toBe(true);
       }, LOAD_WAIT);
 
+      // The bare project path opens the project's Home (SHL-26).
       clickButton(harness, 'Go to the active project');
-      await vi.waitFor(() => expect(router.url).toBe('/projects/a'), LOAD_WAIT);
+      await vi.waitFor(
+        () => expect(router.url).toBe('/projects/a/home'),
+        LOAD_WAIT,
+      );
 
       await router.navigateByUrl(url);
       await vi.waitFor(() => {
@@ -307,7 +311,10 @@ describe('project route', () => {
       doubles.api.respond('GET', ACTIVE_PROJECT_ROUTE, { active: 'b' });
       doubles.api.respond('POST', ACTIVE_PROJECT_ROUTE, { active: 'b' });
       clickButton(harness, 'Switch');
-      await vi.waitFor(() => expect(router.url).toBe('/projects/b'), LOAD_WAIT);
+      await vi.waitFor(
+        () => expect(router.url).toBe('/projects/b/home'),
+        LOAD_WAIT,
+      );
       expect(doubles.api.requests).toContainEqual({
         method: 'POST',
         path: ACTIVE_PROJECT_ROUTE,
