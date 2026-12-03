@@ -39,7 +39,7 @@ test('the book picker fits 390 by 844 and every action is reachable', async ({
   await writeFile(join(library, 'phone-loose', 'notes.md'), 'Loose notes.\n');
 
   await page.goto('/projects');
-  // The page heading is the h1; "Your books" is also the h2 of the list, so the level is named.
+  // The page heading is the h1, named with its level so the lookup is exact.
   await expect(
     page.getByRole('heading', { name: 'Your books', exact: true, level: 1 }),
   ).toBeVisible();
