@@ -1,10 +1,4 @@
-import {
-  computed,
-  DestroyRef,
-  inject,
-  Injectable,
-  signal,
-} from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { ProjectSummary } from '@bbartolome/scriba-contracts/project-store';
 import { filter } from 'rxjs';
@@ -36,19 +30,6 @@ export class ProjectsState {
 
   /** The message of the last read, when that read failed. */
   readonly failure = signal<string | undefined>(undefined);
-
-  /**
-   * The title of the active project, or its id when it has no title. Undefined when no project is
-   * active, when the list has not been read, or when the last read failed.
-   */
-  readonly activeLabel = computed<string | undefined>(() => {
-    if (this.failure() !== undefined) return undefined;
-    const active = this.projects()?.find((project) => project.active);
-    if (active === undefined) return undefined;
-    return active.title === undefined || active.title === ''
-      ? active.id
-      : active.title;
-  });
 
   constructor() {
     this.events

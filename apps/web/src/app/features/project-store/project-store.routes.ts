@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { unsavedTextGuard } from '../../shell/unsaved-text';
 
 // The project-store feature's entry file. Other code imports only from here (ESLint boundaries).
-// `projectsRoutes` is the app-level `/projects` route; `ActiveProjectNav` fills the Shell's nav slot.
+// `projectsRoutes` is the app-level `/projects` route.
 export const projectsRoutes: Routes = [
   {
     path: '',
@@ -36,5 +36,3 @@ export const reviewRoutes: Routes = [
       import('./review-page').then((feature) => feature.ReviewPage),
   },
 ];
-
-export { ActiveProjectNav } from './active-project-nav';

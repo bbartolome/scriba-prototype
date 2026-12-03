@@ -15,7 +15,7 @@ export const PROJECT_ROUTES: Routes = [
     data: {
       scope: 'project',
       minDeviceClass: 'phone',
-      nav: { label: 'Chat', icon: 'chat', order: 10 },
+      nav: { label: 'Ask the assistant', icon: 'forum', order: 10 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/agent-loop/agent-loop.routes').then(
@@ -28,7 +28,7 @@ export const PROJECT_ROUTES: Routes = [
     data: {
       scope: 'project',
       minDeviceClass: 'phone',
-      nav: { label: 'Files', icon: 'folder', order: 30 },
+      nav: { label: 'Edit pages and notes', icon: 'edit', order: 30 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/project-store/project-store.routes').then(
@@ -41,7 +41,7 @@ export const PROJECT_ROUTES: Routes = [
     data: {
       scope: 'project',
       minDeviceClass: 'phone',
-      nav: { label: 'Review', icon: 'rate_review', order: 25 },
+      nav: { label: 'Review suggestions', icon: 'rate_review', order: 20 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/project-store/project-store.routes').then(
@@ -53,7 +53,7 @@ export const PROJECT_ROUTES: Routes = [
     data: {
       scope: 'project',
       minDeviceClass: 'phone',
-      nav: { label: 'Graphs', icon: 'account_tree', order: 35 },
+      nav: { label: 'Story maps', icon: 'account_tree', order: 50 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/graph-runner/graph-runner.routes').then(
@@ -66,7 +66,11 @@ export const PROJECT_ROUTES: Routes = [
     data: {
       scope: 'project',
       minDeviceClass: 'phone',
-      nav: { label: 'Manuscript', icon: 'article', order: 32 },
+      nav: {
+        label: 'Arrange and export the book',
+        icon: 'download',
+        order: 40,
+      },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/compile-export/compile-export.routes').then(
@@ -99,13 +103,13 @@ export const APP_ROUTES: Routes = withDeviceGate([
     canActivate: [activeProjectGuard],
     children: [...PROJECT_ROUTES, { path: '**', component: NotFoundPage }],
   },
+  // The developer page. It has no nav entry, so it is in neither the Studio setup menu nor the palette.
   {
     path: 'core-gate',
     pathMatch: 'full',
     data: {
       scope: 'app',
       minDeviceClass: 'phone',
-      nav: { label: 'Core gate', icon: 'science', order: 100 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./shell/core-gate/core-gate.routes').then(
@@ -130,7 +134,7 @@ export const APP_ROUTES: Routes = withDeviceGate([
     data: {
       scope: 'app',
       minDeviceClass: 'phone',
-      nav: { label: 'Settings', icon: 'settings', order: 90 },
+      nav: { label: 'Settings', icon: 'settings', order: 90, setup: 4 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/setup-auth/setup-auth.routes').then(
@@ -143,7 +147,7 @@ export const APP_ROUTES: Routes = withDeviceGate([
     data: {
       scope: 'app',
       minDeviceClass: 'phone',
-      nav: { label: 'Projects', icon: 'library_books', order: 20 },
+      nav: { label: 'Your books', icon: 'auto_stories', order: 60, setup: 3 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/project-store/project-store.routes').then(
@@ -156,7 +160,7 @@ export const APP_ROUTES: Routes = withDeviceGate([
     data: {
       scope: 'app',
       minDeviceClass: 'phone',
-      nav: { label: 'Tools', icon: 'build', order: 40 },
+      nav: { label: 'Writing tools', icon: 'build', order: 70, setup: 2 },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/tool-registry/tool-registry.routes').then(
@@ -169,12 +173,29 @@ export const APP_ROUTES: Routes = withDeviceGate([
     data: {
       scope: 'app',
       minDeviceClass: 'phone',
-      nav: { label: 'Providers', icon: 'tune', order: 50 },
+      nav: {
+        label: 'AI models',
+        icon: 'smart_toy',
+        order: 80,
+        setup: 1,
+        needsAssistant: true,
+      },
     } satisfies ShellRouteData,
     loadChildren: () =>
       import('./features/providers/providers.routes').then(
         (feature) => feature.providersRoutes,
       ),
+  },
+  {
+    path: 'about',
+    pathMatch: 'full',
+    data: {
+      scope: 'app',
+      minDeviceClass: 'phone',
+      nav: { label: 'About and shortcuts', icon: 'info', order: 100, setup: 5 },
+    } satisfies ShellRouteData,
+    loadComponent: () =>
+      import('./shell/about-page').then((feature) => feature.AboutPage),
   },
   { path: '**', component: NotFoundPage },
 ]);

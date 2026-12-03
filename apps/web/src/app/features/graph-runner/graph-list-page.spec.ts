@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app';
 import { APP_ROUTES } from '../../app.routes';
 import {
+  openGoAnywhere,
+  paletteLabels,
+} from '../../shell/testing/frame-harness';
+import {
   restoreMatchMedia,
   stubMatchMedia,
 } from '../../shell/testing/match-media';
@@ -265,12 +269,9 @@ describe('graph list page', () => {
     expect(rowOf(root, 'story-one')).toBeDefined();
     expect(rowOf(root, 'broken')).toBeDefined();
 
-    const nav = root.querySelector('nav[aria-label="Bottom navigation"]');
-    const graphsLink = [...(nav?.querySelectorAll('a') ?? [])].find(
-      (anchor) =>
-        anchor.querySelector('span')?.textContent?.trim() === 'Graphs',
-    );
-    expect(graphsLink).toBeDefined();
+    // The open book's Story maps place is in the Go anywhere palette.
+    openGoAnywhere();
+    expect(paletteLabels()).toContain('Story maps');
 
     const labels = Array.from(root.querySelectorAll('button')).map((button) =>
       button.textContent?.trim(),

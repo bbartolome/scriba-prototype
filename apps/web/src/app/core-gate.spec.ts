@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe('Core gate', () => {
-  it('C2 shows the Core gate nav item with its label and icon on a phone, and its URL opens its page', async () => {
+  it('C2 is not in the navigation on a phone, and its URL still opens its page', async () => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter(APP_ROUTES), ...doubles.providers],
@@ -33,18 +33,11 @@ describe('Core gate', () => {
     await fixture.whenStable();
 
     const root = fixture.nativeElement as HTMLElement;
-    const nav = root.querySelector('nav[aria-label="Bottom navigation"]');
-    expect(nav).not.toBeNull();
-    const link = [...(nav?.querySelectorAll('a') ?? [])].find(
-      (anchor) =>
-        anchor.querySelector('span')?.textContent?.trim() === 'Core gate',
-    );
-    expect(link).toBeDefined();
-    expect(link?.querySelector('mat-icon')?.textContent?.trim()).toBe(
-      'science',
-    );
+    // The developer page has no nav entry, so no link in the frame names it.
+    expect(root.querySelector('a[href="/core-gate"]')).toBeNull();
+    expect(root.querySelector('nav')).toBeNull();
 
-    link?.click();
+    await router.navigateByUrl('/core-gate');
     await vi.waitFor(() => expect(router.url).toBe('/core-gate'), {
       timeout: 5000,
     });

@@ -1,0 +1,253 @@
+import { DOCUMENT } from '@angular/common';
+import { Component, computed, inject } from '@angular/core';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { Router, RouterLink } from '@angular/router';
+import { ActiveBook } from './active-book';
+import { ConnectionStatus } from './connection-status';
+import { DeviceClassService } from './device-class';
+import { GoAnywhere } from './go-anywhere';
+import { PlacesService, type Place } from './places';
+import { StudioMenu } from './studio-menu';
+
+/**
+ * Where the home button goes. It is the only place that names the home target. A later unit points it
+ * at the Home page.
+ */
+export const HOME_HREF = '/';
+
+/** The name shown in the home button when no project is active or its title is not known. */
+const FALLBACK_TITLE = 'Scriba';
+
+/**
+ * True when the event target is a field or an editable area, where the shortcuts must not act. The
+ * editors use CodeMirror, whose content is `contenteditable`.
+ */
+function isEditable(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+    ) !== null
+  );
+}
+
+/**
+ * The top bar on every screen: the Studio setup gear, the home button with the book's title, the
+ * "Go anywhere" palette trigger and the connection indicator. It also owns the keyboard: Ctrl+K or
+ * Cmd+K opens the palette, and Alt+[ and Alt+] go to the previous and next route place, wrapping at
+ * both ends. Focus moves to the page after a shortcut.
+ */
+@Component({
+  selector: 'app-frame',
+  imports: [ConnectionStatus, MatIcon, RouterLink, StudioMenu],
+  host: { '(document:keydown)': 'onKeydown($event)' },
+  styles: `
+    :host {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: block;
+    }
+
+    .bar {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 56px;
+      padding: 6px 12px;
+      min-width: 0;
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-on-surface);
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    .home {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 999px;
+      color: inherit;
+      font-size: 18px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .home:hover {
+      background: var(--mat-sys-surface-container-highest);
+    }
+
+    .home:focus-visible,
+    .go:focus-visible,
+    .search:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+
+    .home mat-icon {
+      flex: none;
+    }
+
+    .book {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .go {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--mat-sys-on-surface-variant);
+      font: inherit;
+      font-size: 14px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .go:hover {
+      background: var(--mat-sys-surface-container-highest);
+    }
+
+    .search {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .search:hover {
+      background: var(--mat-sys-surface-container-highest);
+    }
+  `,
+  template: `
+    <header class="bar">
+      <app-studio-menu />
+      <a class="home" [routerLink]="home">
+        <mat-icon aria-hidden="true">home</mat-icon>
+        <span class="book">{{ title() }}</span>
+      </a>
+      @if (phone()) {
+        <button
+          type="button"
+          class="search"
+          aria-label="Go anywhere"
+          aria-keyshortcuts="Control+K Meta+K"
+          (click)="openGoAnywhere()"
+        >
+          <mat-icon aria-hidden="true">search</mat-icon>
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="go"
+          aria-keyshortcuts="Control+K Meta+K"
+          (click)="openGoAnywhere()"
+        >
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <span>Go anywhere… (Ctrl+K)</span>
+        </button>
+      }
+      <app-connection-status />
+    </header>
+  `,
+})
+export class AppFrame {
+  private readonly devices = inject(DeviceClassService);
+  private readonly dialog = inject(MatDialog);
+  private readonly places = inject(PlacesService);
+  private readonly router = inject(Router);
+  private readonly book = inject(ActiveBook);
+  private readonly document = inject(DOCUMENT);
+
+  protected readonly home = HOME_HREF;
+  protected readonly phone = computed(
+    () => this.devices.deviceClass() === 'phone',
+  );
+  protected readonly title = computed(
+    () => this.book.title() ?? FALLBACK_TITLE,
+  );
+
+  /** The open palette, while one is open. */
+  private palette: MatDialogRef<GoAnywhere> | undefined;
+
+  /** Opens the palette, unless it is open already. */
+  protected openGoAnywhere(): void {
+    if (this.palette !== undefined) return;
+    const ref = this.dialog.open(GoAnywhere, {
+      autoFocus: false,
+      restoreFocus: true,
+      ariaLabel: 'Go anywhere',
+      width: 'min(560px, calc(100vw - 24px))',
+      maxWidth: 'calc(100vw - 24px)',
+      position: { top: '72px' },
+    });
+    this.palette = ref;
+    ref.afterClosed().subscribe(() => {
+      this.palette = undefined;
+    });
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (
+      event.key.toLowerCase() === 'k' &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault();
+      this.openGoAnywhere();
+      return;
+    }
+    this.placeShortcut(event);
+  }
+
+  /**
+   * Alt+[ opens the previous route place and Alt+] the next, wrapping at both ends. It needs Alt and no
+   * other modifier, matches the key by `event.code` (so Option+[ works on a Mac), and does nothing while
+   * the event comes from a field or an editor.
+   */
+  private placeShortcut(event: KeyboardEvent): void {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const step =
+      event.code === 'BracketLeft' ? -1 : event.code === 'BracketRight' ? 1 : 0;
+    if (step === 0 || isEditable(event.target)) return;
+    const places: readonly Place[] = this.places.routed();
+    if (places.length === 0) return;
+
+    const path = this.router.url.split(/[?#]/)[0] ?? '';
+    const current = places.findIndex((place) => place.href === path);
+    let target: number;
+    if (current === -1) {
+      target = step > 0 ? 0 : places.length - 1;
+    } else {
+      target = (current + step + places.length) % places.length;
+    }
+    const place = places[target];
+    if (place === undefined) return;
+
+    event.preventDefault();
+    void this.router.navigateByUrl(place.href).then(() => {
+      this.document.querySelector<HTMLElement>('main')?.focus();
+    });
+  }
+}

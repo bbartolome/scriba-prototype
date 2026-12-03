@@ -1,11 +1,5 @@
-<mat-toolbar [attr.data-device]="devices.deviceClass()"
-  ><h1>Scriba</h1>
-  <span class="spacer"></span><app-connection-status /><app-theme-toggle
-/></mat-toolbar>
+<app-frame />
 <app-notice-banners />
-<div class="layout" [attr.data-device]="devices.deviceClass()">
-  <app-nav><app-active-project-nav nav-project /></app-nav>
-  <main class="content">
-    <router-outlet />
-  </main>
-</div>
+<main class="content" tabindex="-1">
+  <router-outlet />
+</main>

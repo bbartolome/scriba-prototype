@@ -1,15 +1,22 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../app';
 import { NoticesService } from './notices';
 import { SseClient } from './sse-client';
-import { SSE_CLIENT } from './tokens';
+import { FakeApiClient } from './testing/test-doubles';
+import { API_CLIENT, SSE_CLIENT } from './tokens';
 
 // Renders the whole App. The test acts as a feature: it calls only the public NoticesService.
+// The frame reads the router and the API client, so both are provided here.
 async function render(): Promise<ComponentFixture<App>> {
   await TestBed.configureTestingModule({
     imports: [App],
-    providers: [{ provide: SSE_CLIENT, useClass: SseClient }],
+    providers: [
+      { provide: SSE_CLIENT, useClass: SseClient },
+      { provide: API_CLIENT, useValue: new FakeApiClient() },
+      provideRouter([]),
+    ],
   }).compileComponents();
   const fixture = TestBed.createComponent(App);
   fixture.detectChanges();

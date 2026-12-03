@@ -9,6 +9,7 @@ import {
   MockInstance,
   vi,
 } from 'vitest';
+import { provideRouter } from '@angular/router';
 import { App } from '../app';
 import {
   type ReconcileReason,
@@ -16,7 +17,8 @@ import {
   SseClient,
 } from './sse-client';
 import { HEALTHZ_PATH } from './sse-envelope';
-import { SSE_CLIENT } from './tokens';
+import { FakeApiClient } from './testing/test-doubles';
+import { API_CLIENT, SSE_CLIENT } from './tokens';
 
 /** A reply of the stubbed fetch: an HTTP status, or a network failure. */
 type Reply = number | 'network';
@@ -59,7 +61,11 @@ async function render(): Promise<{
 }> {
   await TestBed.configureTestingModule({
     imports: [App],
-    providers: [{ provide: SSE_CLIENT, useClass: SseClient }],
+    providers: [
+      { provide: SSE_CLIENT, useClass: SseClient },
+      { provide: API_CLIENT, useValue: new FakeApiClient() },
+      provideRouter([]),
+    ],
   }).compileComponents();
   const fixture = TestBed.createComponent(App);
   fixture.detectChanges();
@@ -167,7 +173,10 @@ describe('connection status', () => {
       { timeout: 5000 },
     );
     expect(indicator(fixture)?.getAttribute('data-state')).toBe('reconnecting');
-    expect(root(fixture).querySelector('h1')?.textContent).toContain('Scriba');
+    // The indicator stays in the top bar while the stream is down.
+    expect(
+      root(fixture).querySelector('app-frame header app-connection-status'),
+    ).not.toBeNull();
 
     // (d) the native retry opens the same stream: label and banner clear, one reopen tick
     latest().emitOpen();

@@ -6,8 +6,13 @@ import { EditorView } from '@codemirror/view';
 import type { SseEnvelope } from '@bbartolome/scriba-contracts/platform';
 import { provideMarkdown, SANITIZE } from 'ngx-markdown';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROJECT_ROUTES } from '../../app.routes';
 import { ApiError, type ApiPath } from '../../shell';
+import {
+  openGoAnywhere,
+  paletteLabels,
+  renderFrame,
+  respondBook,
+} from '../../shell/testing/frame-harness';
 import {
   restoreMatchMedia,
   stubMatchMedia,
@@ -16,7 +21,6 @@ import {
   createShellTestDoubles,
   type ShellTestDoubles,
 } from '../../shell/testing/test-doubles';
-import { AppNav } from '../../shell/app-nav';
 import { filesRoutes } from './project-store.routes';
 
 const LIST: ApiPath = '/api/project-store/projects/p1/files';
@@ -346,35 +350,29 @@ describe('FilesPage', () => {
     ).toBe(true);
   });
 
-  it('T11 the nav at 390 by 844 links the page as Files', async () => {
+  it('T11 Edit pages and notes in the Go anywhere palette opens the Files page at 390 by 844', async () => {
     restoreMatchMedia();
-    stubMatchMedia(390, 844);
     const doubles = createShellTestDoubles();
     doubles.api.respond('GET', LIST, { entries: TREE });
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([
-          { path: 'projects/:projectId', children: PROJECT_ROUTES },
-        ]),
-        provideMarkdown({
-          sanitize: { provide: SANITIZE, useValue: SecurityContext.HTML },
-        }),
-        ...doubles.providers,
-      ],
-    });
-    const harness = await RouterTestingHarness.create('/projects/p1/files');
-    await settle(harness);
+    respondBook(doubles, 'p1', 'Book One');
+    const frame = await renderFrame(doubles, 390, 844);
+    await frame.router.navigateByUrl('/tools');
+    await frame.settle();
 
-    const nav = TestBed.createComponent(AppNav);
-    nav.detectChanges();
-    await nav.whenStable();
-    nav.detectChanges();
-
-    const link = (nav.nativeElement as HTMLElement).querySelector(
-      'a[href="/projects/p1/files"]',
+    openGoAnywhere();
+    const field = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
     );
-    // The link holds the icon's ligature (`folder`) and then the label in a span.
-    expect(link?.querySelector('span')?.textContent?.trim()).toBe('Files');
+    if (!field) throw new Error('no palette field');
+    field.value = 'edit pages';
+    field.dispatchEvent(new Event('input'));
+    await frame.settle();
+    expect(paletteLabels()).toEqual(['Edit pages and notes']);
+
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
+    await vi.waitFor(() => expect(frame.router.url).toBe('/projects/p1/files'));
   });
 
   it('F12 a draft file shows a Check grounding link to the chat; another file shows none', async () => {

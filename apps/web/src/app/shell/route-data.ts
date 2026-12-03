@@ -1,11 +1,18 @@
 /** The device classes a route can require. */
 export type DeviceClass = 'phone' | 'tablet' | 'desktop';
 
-/** Nav entry for a route: label, Material icon name and nav order. */
+/**
+ * A route's place in the frame: its label and Material icon, its order in the palette, and, for an
+ * app-scope route, its position in the Studio setup menu.
+ */
 export interface ShellNav {
   label: string;
   icon: string;
   order: number;
+  /** Position in the Studio setup menu. Only app-scope routes that set it are listed there. */
+  setup?: number;
+  /** The menu shows the assistant's readiness on this item ("Not connected yet"). */
+  needsAssistant?: boolean;
 }
 
 /**

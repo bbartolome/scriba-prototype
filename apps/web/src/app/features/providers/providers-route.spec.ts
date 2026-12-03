@@ -41,14 +41,26 @@ function providerConfig(id: string, baseURL: string): ProviderConfig {
   };
 }
 
-/** The Providers link of the bottom nav, found by its label. */
-function providersLink(root: HTMLElement): HTMLAnchorElement | undefined {
+/**
+ * The AI models item of the Studio setup menu. The menu is an overlay, so it renders in the document
+ * body, outside the fixture. The gear opens it.
+ */
+function aiModelsItem(): HTMLAnchorElement | undefined {
   return [
-    ...root.querySelectorAll<HTMLAnchorElement>('a[href="/providers"]'),
-  ].find(
-    (anchor) =>
-      anchor.querySelector('span')?.textContent?.trim() === 'Providers',
-  );
+    ...document.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]'),
+  ].find((item) => item.textContent?.includes('AI models'));
+}
+
+/** Opens the Studio setup menu from its gear, and returns the AI models item once it renders. */
+async function openAiModels<T>(
+  fixture: ComponentFixture<T>,
+): Promise<HTMLAnchorElement | undefined> {
+  const gear = (
+    fixture.nativeElement as HTMLElement
+  ).querySelector<HTMLButtonElement>('button[aria-label="Studio setup"]');
+  gear?.click();
+  await settle(fixture);
+  return aiModelsItem();
 }
 
 /** Lets a resize reach the CDK's debounced change, then renders it. */
@@ -69,14 +81,20 @@ describe('/providers route', () => {
     expect(entry?.data).toEqual({
       scope: 'app',
       minDeviceClass: 'phone',
-      nav: { label: 'Providers', icon: 'tune', order: 50 },
+      nav: {
+        label: 'AI models',
+        icon: 'smart_toy',
+        order: 80,
+        setup: 1,
+        needsAssistant: true,
+      },
     });
     expect(entry?.loadChildren).toBeDefined();
     expect(entry?.component).toBeUndefined();
     expect(entry?.loadComponent).toBeUndefined();
   });
 
-  it('R2 the Providers item shows at 390 by 844 and at 1280 by 800, and clicking it opens the page', async () => {
+  it('R2 the AI models item is in the Studio setup menu at 390 by 844 and at 1280 by 800, and clicking it opens the page', async () => {
     const doubles: ShellTestDoubles = createShellTestDoubles();
     installProvidersServer(doubles.api, {
       providers: [],
@@ -95,11 +113,11 @@ describe('/providers route', () => {
     await fixture.whenStable();
 
     const root = fixture.nativeElement as HTMLElement;
-    const link = providersLink(root);
-    expect(link?.closest('nav')?.getAttribute('aria-label')).toBe(
-      'Bottom navigation',
+    const link = await openAiModels(fixture);
+    expect(link?.getAttribute('href')).toBe('/providers');
+    expect(link?.querySelector('mat-icon')?.textContent?.trim()).toBe(
+      'smart_toy',
     );
-    expect(link?.querySelector('mat-icon')?.textContent?.trim()).toBe('tune');
 
     link?.click();
     await vi.waitFor(() => expect(router.url).toBe('/providers'), {
@@ -117,7 +135,7 @@ describe('/providers route', () => {
 
     resize(1280, 800);
     await settle(fixture);
-    expect(providersLink(root)).toBeDefined();
+    expect(await openAiModels(fixture)).toBeDefined();
   }, 10000);
 
   it('R3 at 390 by 844 the page hosts the panel: its title, the App default select with the stored default, and a choice posts it', async () => {

@@ -8,7 +8,6 @@ import {
 import { type Observable, map, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type ApiPath, parseResponse, type ResponseSchema } from './api-client';
-import { AppNav } from './app-nav';
 import { NotFoundPage } from './not-found';
 import { SwitchProjectPage } from './switch-project';
 import { restoreMatchMedia, stubMatchMedia } from './testing/match-media';
@@ -30,7 +29,7 @@ class HoldingProjectList extends FakeApiClient {
   }
 }
 
-// A route table with no `data.nav` entry, so the nav has no features.
+// A route table of the two states under test: the project switch page and the not-found page.
 const TABLE = [
   { path: 'projects/:projectId/switch', component: SwitchProjectPage },
   { path: '**', component: NotFoundPage },
@@ -59,12 +58,6 @@ describe('shell states', () => {
     });
 
     const harness = await RouterTestingHarness.create();
-    const nav = TestBed.createComponent(AppNav);
-    nav.detectChanges();
-
-    // No-features state: the nav has no link and says so.
-    expect(nav.nativeElement.textContent).toContain('No features registered.');
-    expect(nav.nativeElement.querySelector('a')).toBeNull();
 
     // Skeleton state and no-project state while the project list is held.
     await harness.navigateByUrl('/projects/beta/switch');

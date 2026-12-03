@@ -1,5 +1,7 @@
 /* You can add global styles to this file, and also import other style files */
 @import '@fontsource/material-icons/index.css';
+/* The CDK overlay's positioning: the Studio setup menu and the Go anywhere dialog sit in it. */
+@import '@angular/cdk/overlay-prebuilt.css';
 
 /*
  * Roboto, the typeface the Material theme names. Material's typography tokens use weights 400 and

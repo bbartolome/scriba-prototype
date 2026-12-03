@@ -10,6 +10,10 @@ import { App } from '../../app';
 import { APP_ROUTES } from '../../app.routes';
 import { ApiError, type ApiPath } from '../../shell';
 import {
+  openGoAnywhere,
+  paletteLabels,
+} from '../../shell/testing/frame-harness';
+import {
   restoreMatchMedia,
   stubMatchMedia,
 } from '../../shell/testing/match-media';
@@ -241,22 +245,14 @@ function choose(select: HTMLSelectElement, value: string): void {
 }
 
 describe('ManuscriptPage', () => {
-  it('T1 the Manuscript item is in the phone nav with a project open', async () => {
+  it('T1 the book places include Arrange and export the book, which is the manuscript, at 390 by 844', async () => {
     doubles.api.respond('GET', ACTIVE, { active: 'p1' });
     doubles.api.respond('GET', MANUSCRIPT_PATH, VIEW_1);
-    const { fixture, root } = await renderApp(
-      '/projects/p1/manuscript',
-      390,
-      844,
-    );
+    const { fixture } = await renderApp('/projects/p1/manuscript', 390, 844);
 
     await until(fixture, () => {
-      const nav = root.querySelector('nav[aria-label="Bottom navigation"]');
-      const link = [...(nav?.querySelectorAll('a') ?? [])].find(
-        (anchor) =>
-          anchor.querySelector('span')?.textContent?.trim() === 'Manuscript',
-      );
-      expect(link?.getAttribute('href')).toBe('/projects/p1/manuscript');
+      openGoAnywhere();
+      expect(paletteLabels()).toContain('Arrange and export the book');
     });
   });
 

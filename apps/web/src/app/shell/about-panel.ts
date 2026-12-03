@@ -62,7 +62,8 @@ import { API_CLIENT } from './tokens';
       </dl>
       <h4>Keyboard shortcuts</h4>
       <ul>
-        <li>Alt+[ and Alt+]: previous and next nav entry (Option on a Mac)</li>
+        <li>Ctrl+K (Cmd+K on a Mac): Go anywhere, to find a page or a book</li>
+        <li>Alt+[ and Alt+]: previous and next place (Option on a Mac)</li>
         <li>Ctrl+S (Cmd+S on a Mac) in the editor: save now</li>
       </ul>
       @if (error(); as message) {
