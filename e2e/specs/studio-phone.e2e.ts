@@ -1,0 +1,188 @@
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+
+// SHL-26's e2e check at 390 by 844: the project Home is the page a switch opens, its Continue writing button
+// opens the writing view, the chapters are a row of chips, the assistant opens as a sheet and closes, and
+// neither page scrolls sideways. Unit line: SHL-26, the phone criteria (A.3) and the e2e spec.
+test.use({ viewport: { width: 390, height: 844 } });
+
+const PROJECT = 'studio-phone';
+const TITLE = 'Studio phone';
+const CH1 =
+  '---\ntitle: Zebra Anthem\nstatus: draft\n---\n\n# One\n\nThe rain began at noon.\n';
+const CH2 = '# Two\n\nThe road was long and the light was thin.\n';
+
+test.afterAll(async () => {
+  await rm(join(process.env.SCRIBA_E2E_LIBRARY!, PROJECT), {
+    recursive: true,
+    force: true,
+  });
+});
+
+/** Visible, enabled, and fully inside the viewport after it is scrolled into view. */
+async function expectReachable(locator: Locator): Promise<void> {
+  await expect(locator).toBeVisible();
+  await expect(locator).toBeEnabled();
+  await locator.scrollIntoViewIfNeeded();
+  await expect(locator).toBeInViewport({ ratio: 1 });
+}
+
+/** The document is no wider than the phone: nothing scrolls sideways. */
+async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+/** Signs in with the handshake URL the API wrote to the temp library. */
+async function signIn(page: Page): Promise<void> {
+  const library = process.env.SCRIBA_E2E_LIBRARY!;
+  const setupUrl = (
+    await readFile(join(library, '.scriba', 'setup-url'), 'utf8')
+  ).trim();
+  await page.goto(setupUrl);
+}
+
+/** Seeds a nonfiction book with two chapters, one of them with front matter. */
+async function seed(project: string): Promise<void> {
+  await mkdir(join(project, 'drafts'), { recursive: true });
+  await writeFile(
+    join(project, 'project.yaml'),
+    `schemaVersion: 1\ntitle: ${TITLE}\ngenrePack: nonfiction\n`,
+  );
+  await writeFile(join(project, 'drafts', 'ch1.md'), CH1);
+  await writeFile(join(project, 'drafts', 'ch2.md'), CH2);
+}
+
+/** Makes the project active, as its row's Switch button does. The switch opens the project's Home. */
+async function activate(page: Page): Promise<void> {
+  await page.goto('/projects');
+  await expect(
+    page.getByRole('heading', { name: 'Projects', exact: true }),
+  ).toBeVisible();
+  const row = page.locator('li').filter({
+    has: page.locator('code', { hasText: new RegExp(`^${PROJECT}$`) }),
+  });
+  const switchButton = row.getByRole('button', {
+    name: 'Switch',
+    exact: true,
+  });
+  await expectReachable(switchButton);
+  await switchButton.click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/home$`));
+}
+
+test('SHL-26 phone: Home, the writing view and the assistant sheet at 390 by 844', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+
+  await seed(join(process.env.SCRIBA_E2E_LIBRARY!, PROJECT));
+  await signIn(page);
+  await activate(page);
+
+  await test.step('Home says what to do next', async () => {
+    await expect(
+      page.getByRole('heading', { name: TITLE, exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/· 2 chapters/)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'What to do next', exact: true }),
+    ).toBeVisible();
+    // The five steps are links, and steps 4 and 5 are never done.
+    await expect(page.locator('ol li a.step')).toHaveCount(5);
+    await expect(
+      page.getByRole('link', { name: /Connect your AI model/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: /Export your book/ }),
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  await test.step('Continue writing opens the writing view on a phone', async () => {
+    const continueWriting = page.getByRole('link', {
+      name: 'Continue writing',
+      exact: true,
+    });
+    await expectReachable(continueWriting);
+    await continueWriting.click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/write$`));
+
+    // Reading only: the note replaces the edit link, and Focus is not offered.
+    await expect(
+      page.getByText('Reading only on a phone. Edit on a tablet or computer.'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Edit this page', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Focus', exact: true }),
+    ).toHaveCount(0);
+
+    const chapters = page.getByRole('navigation', {
+      name: 'Chapters',
+      exact: true,
+    });
+    await expect(chapters.locator('a[aria-current="page"]')).toContainText(
+      'One',
+    );
+    await expect(page.getByText('The rain began at noon.')).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
+
+  await test.step('a chapter chip opens that chapter', async () => {
+    const chapters = page.getByRole('navigation', {
+      name: 'Chapters',
+      exact: true,
+    });
+    const second = chapters.getByRole('link', { name: /Two/ });
+    await expectReachable(second);
+    await second.click();
+    await expect(page).toHaveURL(/\/write\?path=drafts(%2F|\/)ch2\.md$/);
+    await expect(
+      page.getByText('The road was long and the light was thin.'),
+    ).toBeVisible();
+    await expect(second).toHaveAttribute('aria-current', 'page');
+    await expectNoSidewaysScroll(page);
+  });
+
+  await test.step('Ask opens the assistant as a sheet, and Escape closes it', async () => {
+    const ask = page.getByRole('button', { name: 'Ask', exact: true });
+    await expectReachable(ask);
+    await ask.click();
+
+    const sheet = page.getByRole('dialog', { name: 'Assistant', exact: true });
+    await expect(sheet).toBeVisible();
+    await expect(
+      sheet.getByRole('button', { name: 'Close', exact: true }),
+    ).toBeFocused();
+    await expectNoSidewaysScroll(page);
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(ask).toBeFocused();
+  });
+
+  await test.step('Close and the backdrop each close the sheet', async () => {
+    const ask = page.getByRole('button', { name: 'Ask', exact: true });
+    const sheet = page.getByRole('dialog', { name: 'Assistant', exact: true });
+
+    await ask.click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(sheet).toBeHidden();
+
+    await ask.click();
+    await expect(sheet).toBeVisible();
+    // The backdrop covers the page above the sheet, below the top bar.
+    await page.mouse.click(195, 85);
+    await expect(sheet).toBeHidden();
+  });
+
+  expect(errors).toEqual([]);
+});
