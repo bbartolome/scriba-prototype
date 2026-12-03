@@ -493,6 +493,75 @@ describe('Or explore a sample', () => {
     expect(TestBed.inject(Router).url).toBe('/projects/my-sample/home');
   });
 
+  it('shows the server refusal of a sample, and keeps the form open for another try', async () => {
+    doubles.api.fail(
+      'POST',
+      PROJECT_START_FROM_SAMPLE_PATH,
+      new ApiError(
+        409,
+        'PROJECT_EXISTS',
+        'A folder with that name already exists in the library.',
+      ),
+    );
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    button(root, 'Start from the sample Nonfiction').click();
+    await settle(harness);
+    type(sampleField(root, 'folderName'), 'taken');
+    const form = must(
+      root.querySelector<HTMLFormElement>('form[aria-label^="Start from"]'),
+      'sample form',
+    );
+    form.dispatchEvent(
+      new Event('submit', { cancelable: true, bubbles: true }),
+    );
+    await settle(harness);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'A folder with that name already exists in the library.',
+    );
+    expect(sampleField(root, 'folderName').value).toBe('taken');
+    expect(TestBed.inject(Router).url).toBe('/projects');
+  });
+
+  it('reads the list again when the new book is created but cannot be made active', async () => {
+    doubles.api.respond('POST', PROJECT_NEW_PATH, {
+      id: 'the-lighthouse',
+      title: 'The Lighthouse',
+      active: false,
+      status: 'ok',
+    });
+    doubles.api.fail(
+      'POST',
+      ACTIVE_PROJECT_PATH,
+      new ApiError(
+        500,
+        'PROJECT_NOT_FOUND',
+        'No project with that id was found in the library.',
+      ),
+    );
+    const harness = await renderPage();
+    const root = rootOf(harness);
+    const listsBefore = doubles.api.requests.filter(
+      (r) => r.method === 'GET' && r.path === PROJECTS_PATH,
+    ).length;
+
+    type(field(root, 'title'), 'The Lighthouse');
+    submitForm(root, 'Create book');
+    await settle(harness);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'No project with that id was found in the library.',
+    );
+    expect(
+      doubles.api.requests.filter(
+        (r) => r.method === 'GET' && r.path === PROJECTS_PATH,
+      ).length,
+    ).toBe(listsBefore + 1);
+    expect(TestBed.inject(Router).url).toBe('/projects');
+  });
+
   it('says when the sample list cannot be read', async () => {
     doubles.api.fail(
       'GET',
