@@ -1,5 +1,5 @@
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shell/api-error';
 import { EFFECTIVE_MODEL_PATH } from '../../shell/providers-copies';
 import { restoreMatchMedia } from '../../shell/testing/match-media';
@@ -17,6 +17,12 @@ import { MANUSCRIPT_PATH, pendingListPath } from './studio-contract';
 
 /** Lazy routes load in a moment, so a wait gives them up to five seconds. */
 const LOAD_WAIT = { timeout: 5000 };
+
+// The chapter a writing view kept can be left in storage by another file that shares this environment: each test
+// starts with none kept.
+beforeEach(() => {
+  localStorage.clear();
+});
 
 afterEach(() => {
   restoreMatchMedia();
