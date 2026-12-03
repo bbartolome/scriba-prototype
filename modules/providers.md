@@ -50,6 +50,9 @@ MPR-01 contract slice  ══> phase:contract
 - **Insecure pages.** When `window.isSecureContext` is false, the key field carries a note that a key typed there travels unencrypted, linked to the field with `aria-describedby`.
 - **Edit form.** Every setting (base URL, model, creativity, longest reply, memory budget, patience, retries) and the key save in one update and then the key. The settings sit in a folded "Advanced settings" group, which opens when one of its fields is invalid.
 
+### The page frame (SHL-28)
+- The `/providers` page uses the shared page frame (`app-page-frame` in the Shell): one h1 "AI models", its line, then the panel. The panel's own heading stays "Your AI services" (an h3). Settings keeps its "Model providers" heading above the same panel, as SHL-27 decided.
+
 ### Testing principles
 - External behaviour only: HTTP responses, the stream events a caller receives, files on disk (contents and modes), and what the mock OpenAI server received (headers, body, attempt count). Never internal services or SDK internals.
 - Primary seam: the module in Platform's `create-test-app` against a temp library and Platform's mock OpenAI server (PLT-12).

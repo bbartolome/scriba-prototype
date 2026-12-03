@@ -45,6 +45,13 @@ TRG-01 contract slice  ══> phase:contract
 - The entity picker uses the Project store's entity list (`{id, type, path, title?}`, filterable by `type`); the Try panel uses its GET resolution endpoint. `SCRIBA_PACKS_DIR` is in Platform's env names. The output port is always `text` in v1.
 - The execute endpoint exists so the Try panel and the HTTP test seam use the same path as in-process callers; it writes no files, so agent/recipe writes still always become pending changes.
 
+### The Writing tools screen (SHL-28)
+- The page is headed "Writing tools" with the line "Jobs the assistant knows how to do." Under it, "What is a writing tool?" says in two sentences what a tool is and that the switches turn one on or off.
+- Tools are grouped Core (open), Fiction, Nonfiction and Your own (closed until opened). Each row shows a plain title (the tool name with `-` and `_` read as spaces, capitalised), its description, and what it produces: "Writes a draft", "Creates a character, place or note", "Builds a story map", or "Reports what it finds and changes no files" for a check.
+- **Switches.** Each row has an on/off switch. A change is posted to the enable route with a "Saving" status; a refused change sets the switch back to its saved state, says so on the row, and moves focus to the line that names what was reverted. A row that is not valid shows "Not valid" and has no switch.
+- **Phone.** At 390 px the row name is text, not a button, so the switches are the only action on a row. Editor, Try and Compare stay on the desktop detail, which opens from the name; the detail's tabs are Preview, Source, Compare (for an override) and Try.
+- The detail's Compare tab holds Customize, Duplicate, Revert to built-in and Delete. New starts a draft.
+
 ### Testing principles
 - External behaviour only: HTTP responses, SSE events, files on disk, rendered UI — never the loader's, parser's or emitter's internals.
 - Primary seam: the module in Platform's `create-test-app` with Setup & auth's guard, a temp library, `SCRIBA_PACKS_DIR` pointed at **fixture packs**, and Platform's mock OpenAI server. The template subset is tested through the render endpoint; emission through `GET /tools/:name`.

@@ -52,6 +52,13 @@ PST-01 contract slice  ══> phase:contract
 - The Project store never imports another module's implementation; other modules register validators/migrators at runtime.
 - The same operations are exported as an injectable NestJS provider (from the module's `@Module`) for in-process callers (Agent loop, Graph runner, Compile & export, Model providers), going through the same path checks, active-project check and validators as HTTP.
 
+### The Your books screen (SHL-28)
+- The `/projects` page is headed "Your books" with the line "Open a book, start a new one, or explore a sample." It lists each book with its title and folder, marks the open one "Open now", offers Open for the others and Import for a folder that is not a book yet. It has no delete: the API has no delete-book route, so the page does not offer one.
+- **Folder name rule.** `slugFromTitle` (in `packages/contracts/src/project-store/folder-name.ts`) is the one function that turns a title into a folder name. The API's `projects.service.ts` and the web preview both import it, so the preview shows the name the server will use. The preview says none is known when the title has no letters or digits, and warns when a book already uses the folder.
+- **New book.** Title is the only required field. Kind of book is two radio cards: Fiction ("Stories and novels, with tools for characters and scenes.") and Nonfiction ("Arguments, research and sources."). A blank kind is nonfiction, the schema's default. Under "More options" are the folder name (optional, checked against the same rule before any request) and the genre pack (advanced). The picker sends `genrePack` as the chosen kind, not the stored `defaultGenrePack` preference, so a book's kind is always the one shown.
+- **Sample.** "Or explore a sample" lists the samples; each opens a form with the folder name and title filled in, and "Create from sample" makes the book.
+- A refused create or sample keeps the form and its typed values and focuses its message. A book that is created but cannot be made active reads the list again and shows the refusal, without moving the author.
+
 ### Testing principles
 - External behaviour only: HTTP responses, SSE events, files on disk; never private helpers. Tests survive behaviour-preserving refactors.
 - Primary seam: the composed NestJS app (or the module in Platform's `create-test-app`) against a **temp library folder**. No mock OpenAI server (this module never calls a model).
