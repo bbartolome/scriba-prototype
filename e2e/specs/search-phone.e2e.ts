@@ -40,16 +40,15 @@ test('the search box fits 390 by 844 and a result opens its file', async ({
 
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true, level: 1 }),
   ).toBeVisible();
 
-  // Makes the project active, as its row's Switch button does.
+  // Makes the project active, as its row's Open button does.
   const row = page.locator('li').filter({
     has: page.locator('code', { hasText: /^phone-search$/ }),
   });
   const switchButton = row.getByRole('button', {
-    name: 'Switch',
-    exact: true,
+    name: /^Open /,
   });
   await expectReachable(switchButton);
   await switchButton.click();

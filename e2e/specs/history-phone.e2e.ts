@@ -63,16 +63,15 @@ test('the version history of a draft fits 390 by 844 and shows a read-only diff'
 
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true, level: 1 }),
   ).toBeVisible();
 
-  // Makes the project active, as its row's Switch button does.
+  // Makes the project active, as its row's Open button does.
   const row = page.locator('li').filter({
     has: page.locator('code', { hasText: /^phone-history$/ }),
   });
   const switchButton = row.getByRole('button', {
-    name: 'Switch',
-    exact: true,
+    name: /^Open /,
   });
   await expectReachable(switchButton);
   await switchButton.click();

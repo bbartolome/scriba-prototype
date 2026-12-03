@@ -231,7 +231,7 @@ const signOutCopy: ResponseSchema<null> = {
       </section>
 
       <section aria-labelledby="models-heading">
-        <h2 id="models-heading">AI models</h2>
+        <h2 id="models-heading">Model providers</h2>
         <app-providers-panel />
       </section>
     </app-page-frame>

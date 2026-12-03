@@ -85,18 +85,17 @@ async function seed(project: string): Promise<void> {
   );
 }
 
-/** Makes the project active, as its row's Switch button does. */
+/** Makes the project active, as its row's Open button does. */
 async function activate(page: Page): Promise<void> {
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true, level: 1 }),
   ).toBeVisible();
   const row = page.locator('li').filter({
     has: page.locator('code', { hasText: new RegExp(`^${PROJECT}$`) }),
   });
   const switchButton = row.getByRole('button', {
-    name: 'Switch',
-    exact: true,
+    name: /^Open /,
   });
   // The row loads with the list; the active project shows "Active" and no Switch button.
   await expect(row).toBeVisible();

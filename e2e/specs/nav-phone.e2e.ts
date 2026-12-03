@@ -28,7 +28,7 @@ test.afterAll(async () => {
   });
 });
 
-/** Signs in, writes the project, and makes it active as its row's Switch button does. */
+/** Signs in, writes the project, and makes it active as its row's Open button does. */
 async function openProject(page: Page): Promise<void> {
   const library = process.env.SCRIBA_E2E_LIBRARY!;
   const setupUrl = (
@@ -44,7 +44,7 @@ async function openProject(page: Page): Promise<void> {
 
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true, level: 1 }),
   ).toBeVisible();
 
   const row = page.locator('li').filter({
@@ -52,8 +52,7 @@ async function openProject(page: Page): Promise<void> {
   });
   await expect(row).toHaveCount(1);
   const switchButton = row.getByRole('button', {
-    name: 'Switch',
-    exact: true,
+    name: /^Open /,
   });
   // The first test leaves the project active on the shared server, so a second test has no Switch.
   if ((await switchButton.count()) > 0) {

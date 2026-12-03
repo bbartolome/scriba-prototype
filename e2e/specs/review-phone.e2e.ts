@@ -98,16 +98,15 @@ test('the review queue fits 390 by 844: list, diff, accept and reject work', asy
 
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true, level: 1 }),
   ).toBeVisible();
 
-  // Makes the project active, as its row's Switch button does.
+  // Makes the project active, as its row's Open button does.
   const projectRow = page.locator('li').filter({
     has: page.locator('code', { hasText: /^phone-review$/ }),
   });
   const switchButton = projectRow.getByRole('button', {
-    name: 'Switch',
-    exact: true,
+    name: /^Open /,
   });
   await expectReachable(switchButton);
   await switchButton.click();
