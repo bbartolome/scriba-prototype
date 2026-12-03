@@ -62,6 +62,12 @@ export function promptsFor(
 }
 
 /**
+ * The `ask` query of the writing view that puts the request for the first chapter in the message box. Home's
+ * "Ask for the first chapter" link names it (SHL-29 rework), so the request is there when the page opens.
+ */
+export const FIRST_CHAPTER_ASK = 'first-chapter';
+
+/**
  * The request that starts an empty book. The assistant writes the chapter as a proposal in the drafts folder, which the
  * author accepts in Review; nothing is saved until then. Without a title the request names no book.
  */

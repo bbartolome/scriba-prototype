@@ -5,6 +5,7 @@ import { ActiveBook } from '../../shell/active-book';
 import { BookState, type ReadState } from './book-state';
 import { type HomeFacts, homeSteps } from './home-steps';
 import { lastChapterOf } from './last-chapter';
+import { FIRST_CHAPTER_ASK } from './writing-prompts';
 import {
   chatPath,
   filesPath,
@@ -234,7 +235,10 @@ function readyValue<T>(state: ReadState<T>): T | undefined {
               </p>
             }
             <p class="more">
-              <a class="pill" [routerLink]="links.write"
+              <a
+                class="pill"
+                [routerLink]="links.write"
+                [queryParams]="askQuery"
                 >Ask for the first chapter</a
               >
             </p>
@@ -308,6 +312,9 @@ export class HomePage {
     const path = this.resumePath();
     return path === undefined ? undefined : { path };
   });
+
+  /** The writing view's query that puts the first chapter's request in the message box (SHL-29 rework). */
+  protected readonly askQuery = { ask: FIRST_CHAPTER_ASK };
 
   /** The links of the open project, or none when no project is open (the page is not shown then). */
   protected readonly paths = computed(() => {

@@ -35,6 +35,7 @@ import { fallbackTitleOf, headingOf } from './chapter-title';
 import { rememberChapter } from './last-chapter';
 import { changedPathsOf, eventProjectOf } from './studio-contract';
 import {
+  FIRST_CHAPTER_ASK,
   firstChapterPrompt,
   promptsFor,
   type WritingPrompt,
@@ -155,6 +156,11 @@ function messageOf(error: unknown): string {
       max-width: 66ch;
       margin: 0 auto 12px;
       font-family: Georgia, 'Times New Roman', serif;
+    }
+    .empty-book {
+      display: grid;
+      justify-items: start;
+      gap: 8px;
     }
     .meta,
     .note,
@@ -448,7 +454,7 @@ function messageOf(error: unknown): string {
         } @else if (current() !== undefined) {
           <app-skeleton />
         } @else if (manuscript().status === 'ready') {
-          <div>
+          <div class="empty-book">
             <p class="muted">This book has no chapters to read yet.</p>
             @if (readiness.state() === 'not-connected') {
               <p class="muted">
@@ -569,6 +575,16 @@ export class WritingPage {
   protected readonly reading = signal<Reading | undefined>(undefined);
   private readSubscription: Subscription | undefined;
 
+  /** The `ask` query: Home's request for the first chapter, which goes in the message box (SHL-29 rework). */
+  private readonly askQuery = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params) =>
+        params.get('ask') === FIRST_CHAPTER_ASK ? FIRST_CHAPTER_ASK : undefined,
+      ),
+    ),
+    { requireSync: true },
+  );
+
   /** The `path` query: the chapter asked for. It is absent for the first chapter, and an empty `path` is absent too. */
   private readonly queryPath = toSignal(
     this.route.queryParamMap.pipe(
@@ -652,6 +668,21 @@ export class WritingPage {
       const path = this.current();
       const project = this.projectId();
       untracked(() => this.readText(project, path));
+    });
+
+    // Home's request for the first chapter is in the message box when the page opens, so the author only sends it.
+    // The `ask` query leaves the URL with it, so a reload does not put the request in again.
+    effect(() => {
+      if (this.askQuery() === undefined) return;
+      untracked(() => {
+        this.askForFirstChapter();
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { ask: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
     });
 
     // The path of the URL names a chapter of one book: when the project changes, it leaves the URL.

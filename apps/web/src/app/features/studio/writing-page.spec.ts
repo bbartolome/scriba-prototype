@@ -220,6 +220,32 @@ describe('the writing view: the outline and the reading page', () => {
     ).toEqual([]);
   });
 
+  it("W5d Home's link to the first chapter puts the request in the message box when the page opens, and the ask query leaves the URL", async () => {
+    const { doubles, providers } = setUp({
+      chapters: [],
+      genrePack: 'fiction',
+    });
+    const harness = await renderRoute(
+      '/projects/b1/write?ask=first-chapter',
+      providers,
+    );
+
+    await vi.waitFor(() => {
+      const box = rootOf(harness).querySelector<HTMLTextAreaElement>(
+        'textarea[aria-label="Intent"]',
+      );
+      expect(box?.value).toBe(
+        'Write the first chapter of "The Long Book" as a new Markdown file in the drafts folder, so I can accept it in Review.',
+      );
+    }, LOAD_WAIT);
+    await vi.waitFor(() => {
+      expect(TestBed.inject(Router).url).toBe('/projects/b1/write');
+    }, LOAD_WAIT);
+    expect(
+      doubles.api.requests.filter((request) => request.method === 'POST'),
+    ).toEqual([]);
+  });
+
   it('W5c an empty book with no AI model says so, and links to AI models', async () => {
     const { providers } = setUp({ chapters: [], connected: false });
     const harness = await renderRoute('/projects/b1/write', providers);

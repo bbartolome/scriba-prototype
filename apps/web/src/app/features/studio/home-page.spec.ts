@@ -239,7 +239,9 @@ describe('the project Home', () => {
         .find((anchor) => anchor.textContent?.trim() === text)
         ?.getAttribute('href');
     // The next step is the assistant's first chapter, and its proposal is accepted in Review.
-    expect(hrefOf('Ask for the first chapter')).toBe('/projects/b1/write');
+    expect(hrefOf('Ask for the first chapter')).toBe(
+      '/projects/b1/write?ask=first-chapter',
+    );
     expect(hrefOf('Review')).toBe('/projects/b1/review');
     expect(textOf(harness)).not.toContain('Edit pages and notes');
     expect(textOf(harness)).not.toContain('AI model'.concat(' first'));
