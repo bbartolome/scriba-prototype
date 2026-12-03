@@ -23,6 +23,7 @@ import {
   ApiError,
   type ApiPath,
   DeviceClassService,
+  PHONE_QUERY,
   PROJECT_CONTROL_STYLES,
   SSE_CLIENT,
 } from '../../shell';
@@ -170,6 +171,39 @@ function isPart(value: string): value is ManuscriptPart {
           padding: 24px;
         }
       }
+      /* A row of a part: the drag grip, the name, the status and part, and the words, wrapping on a phone. */
+      section > ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      section > ul > li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+        margin-block: 4px;
+      }
+      section > ul > li > a {
+        flex: 0 1 12rem;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      section > ul > li > span {
+        flex: none;
+      }
+      .grip {
+        cursor: grab;
+        color: var(--mat-sys-on-surface-variant);
+        user-select: none;
+      }
+      /* A phone cannot drag a row (the rows are read only there), so the grip is not shown. */
+      @media ${PHONE_QUERY} {
+        .grip {
+          display: none;
+        }
+      }
     `,
   ],
   template: `
@@ -221,7 +255,10 @@ function isPart(value: string): value is ManuscriptPart {
                 [cdkDragDisabled]="row.graphOrdered || !editable()"
                 [attr.data-path]="row.path"
               >
-                <span cdkDragHandle [attr.aria-label]="'Drag ' + row.name"
+                <span
+                  class="grip"
+                  cdkDragHandle
+                  [attr.aria-label]="'Drag ' + row.name"
                   >::</span
                 >
                 <a

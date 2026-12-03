@@ -116,7 +116,34 @@ function valuesOf(settings: ExportSettings): Values {
 @Component({
   selector: 'app-export-settings-panel',
   imports: [MatButton],
-  styles: [PROJECT_CONTROL_STYLES],
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      /* A field is a row: its label, then its input (which takes the rest of the row and wraps on a phone). */
+      .field {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-block: 8px;
+      }
+      .field > span {
+        flex: 0 0 9rem;
+      }
+      .field > input {
+        flex: 0 1 20rem;
+        min-width: 0;
+      }
+      .field > select,
+      .field > button {
+        flex: none;
+      }
+      .formats {
+        display: grid;
+        gap: 8px;
+      }
+    `,
+  ],
   template: `
     <section>
       <h2>Export settings</h2>
@@ -134,7 +161,7 @@ function valuesOf(settings: ExportSettings): Values {
 
       @if (view() !== undefined) {
         @for (field of textFields; track field.key) {
-          <div>
+          <div class="field">
             <span>{{ field.label }}</span>
             <input
               type="text"
@@ -146,7 +173,7 @@ function valuesOf(settings: ExportSettings): Values {
           </div>
         }
 
-        <div>
+        <div class="field">
           <span>Bibliography</span>
           <select
             aria-label="Bibliography"
@@ -164,9 +191,9 @@ function valuesOf(settings: ExportSettings): Values {
           </select>
         </div>
 
-        <div>
+        <div class="formats">
           @for (format of templateFormats; track format) {
-            <div [attr.data-format]="format">
+            <div class="field" [attr.data-format]="format">
               <span>{{ templateField(format).label }}</span>
               <input
                 type="text"
