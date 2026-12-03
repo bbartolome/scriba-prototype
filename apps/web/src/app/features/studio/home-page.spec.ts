@@ -20,6 +20,7 @@ const LOAD_WAIT = { timeout: 5000 };
 
 afterEach(() => {
   restoreMatchMedia();
+  localStorage.clear();
 });
 
 const CHAPTERS: readonly ChapterSeed[] = [
@@ -389,5 +390,56 @@ describe('the project Home', () => {
       ['All pages and notes', '/projects/b1/files'],
       ['Story maps', '/projects/b1/graphs'],
     ]);
+  });
+});
+
+describe('the project Home: Continue writing resumes the chapter last read', () => {
+  it('HP2 the chapter the writing view last showed is the one Continue writing opens, and the hero says so', async () => {
+    localStorage.setItem('scriba.lastChapter:b1', 'drafts/ch02.md');
+    const { doubles, providers } = bookDoubles();
+    seedBook(doubles, { chapters: CHAPTERS });
+    const harness = await renderRoute('/projects/b1/home', providers);
+
+    await vi.waitFor(() => {
+      expect(textOf(harness)).toContain('Pick up where you left off.');
+    }, LOAD_WAIT);
+    const write = rootOf(harness).querySelector<HTMLAnchorElement>('a.solid');
+    expect(write?.getAttribute('href')).toBe(
+      '/projects/b1/write?path=drafts%2Fch02.md',
+    );
+  });
+
+  it('HP3 a remembered chapter the book no longer has is not opened: Continue writing opens the first chapter', async () => {
+    localStorage.setItem('scriba.lastChapter:b1', 'drafts/gone.md');
+    const { doubles, providers } = bookDoubles();
+    seedBook(doubles, { chapters: CHAPTERS });
+    const harness = await renderRoute('/projects/b1/home', providers);
+
+    await vi.waitFor(() => {
+      expect(textOf(harness)).toContain('Start with your first chapter.');
+    }, LOAD_WAIT);
+    const write = rootOf(harness).querySelector<HTMLAnchorElement>('a.solid');
+    expect(write?.getAttribute('href')).toBe('/projects/b1/write');
+  });
+
+  it('HP4 storage that refuses to be read is no remembered chapter: the page still opens the first one', async () => {
+    const spy = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new Error('Storage is not available.');
+      });
+    try {
+      const { doubles, providers } = bookDoubles();
+      seedBook(doubles, { chapters: CHAPTERS });
+      const harness = await renderRoute('/projects/b1/home', providers);
+
+      await vi.waitFor(() => {
+        expect(textOf(harness)).toContain('Start with your first chapter.');
+      }, LOAD_WAIT);
+      const write = rootOf(harness).querySelector<HTMLAnchorElement>('a.solid');
+      expect(write?.getAttribute('href')).toBe('/projects/b1/write');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

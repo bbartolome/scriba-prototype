@@ -4,6 +4,7 @@ import { ActiveProjectSignal, AssistantReadiness } from '../../shell';
 import { ActiveBook } from '../../shell/active-book';
 import { BookState, type ReadState } from './book-state';
 import { type HomeFacts, homeSteps } from './home-steps';
+import { lastChapterOf } from './last-chapter';
 import {
   chatPath,
   filesPath,
@@ -189,9 +190,19 @@ function readyValue<T>(state: ReadState<T>): T | undefined {
               <p aria-busy="true">Counting your words…</p>
             }
             <h1 id="home-title">{{ bookTitle() }}</h1>
-            <p>Pick up where you left off.</p>
+            @if (resumePath() === undefined) {
+              <p>Start with your first chapter.</p>
+            } @else {
+              <p>Pick up where you left off.</p>
+            }
           </div>
-          <a class="solid" [routerLink]="links.write">Continue writing</a>
+          <a
+            class="solid"
+            [routerLink]="links.write"
+            [queryParams]="resumeQuery()"
+          >
+            Continue writing
+          </a>
         </section>
 
         @if (manuscript().status === 'error') {
@@ -255,6 +266,24 @@ export class HomePage {
   private readonly readiness = inject(AssistantReadiness);
   private readonly activeBook = inject(ActiveBook);
   private readonly openProject = inject(ActiveProjectSignal).projectId;
+
+  /**
+   * The chapter the writing view last showed for the open project, when the book still has it: Continue writing
+   * opens it. Otherwise (none kept, or the chapter is gone) it is undefined, and Continue writing opens the first.
+   */
+  protected readonly resumePath = computed<string | undefined>(() => {
+    const id = this.openProject();
+    const last = id === undefined ? undefined : lastChapterOf(id);
+    const chapters = readyValue(this.manuscript())?.entries ?? [];
+    return last !== undefined && chapters.some((file) => file.path === last)
+      ? last
+      : undefined;
+  });
+  /** The `path` query of Continue writing: the resumed chapter, or none for the first. */
+  protected readonly resumeQuery = computed(() => {
+    const path = this.resumePath();
+    return path === undefined ? undefined : { path };
+  });
 
   /** The links of the open project, or none when no project is open (the page is not shown then). */
   protected readonly paths = computed(() => {

@@ -99,6 +99,7 @@ beforeEach(() => {
 afterEach(() => {
   restoreMatchMedia();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 describe('the writing view: the outline and the reading page', () => {
@@ -745,5 +746,22 @@ describe('the assistant column on a computer', () => {
     } finally {
       Element.prototype.scrollIntoView = original;
     }
+  });
+});
+
+describe('the writing view: the chapter Home resumes at', () => {
+  it('W28 the chapter on screen is kept for the project, so its Home resumes there', async () => {
+    const { providers } = setUp();
+    const harness = await renderRoute(
+      '/projects/b1/write?path=drafts%2Fthe-dawn.md',
+      providers,
+    );
+    await vi.waitFor(() => {
+      expect(readingOf(harness)).toContain('Light came slowly');
+    }, LOAD_WAIT);
+
+    expect(localStorage.getItem('scriba.lastChapter:b1')).toBe(
+      'drafts/the-dawn.md',
+    );
   });
 });

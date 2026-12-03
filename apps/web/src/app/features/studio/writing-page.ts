@@ -31,6 +31,7 @@ import { projectFilePath, readCopy } from '../../shell/project-store-copies';
 import { ChatPanel, type ChatDraft } from '../agent-loop/agent-loop.routes';
 import { BookState, type ReadState } from './book-state';
 import { fallbackTitleOf, headingOf } from './chapter-title';
+import { rememberChapter } from './last-chapter';
 import { changedPathsOf, eventProjectOf } from './studio-contract';
 import { promptsFor, type WritingPrompt } from './writing-prompts';
 
@@ -640,6 +641,15 @@ export class WritingPage {
     effect(() => {
       const project = this.projectId();
       untracked(() => this.leaveOtherBook(project));
+    });
+
+    // The chapter on screen is the one the project's Home resumes at.
+    effect(() => {
+      const project = this.projectId();
+      const path = this.current();
+      if (project !== undefined && path !== undefined) {
+        untracked(() => rememberChapter(project, path));
+      }
     });
 
     // A changed file of the book: the text on screen is read again when that file is the chapter on screen.
