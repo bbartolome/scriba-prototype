@@ -3,10 +3,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -216,6 +218,13 @@ function ownPath(row: ToolRow): ApiPath {
       gap: 16px;
     }
 
+    /* The editor and its live preview side by side, from 900 px (the detail is wider than the list then). */
+    @media (min-width: 900px) {
+      .split {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+    }
+
     ul {
       list-style: none;
       margin: 0;
@@ -324,6 +333,7 @@ function ownPath(row: ToolRow): ApiPath {
     <app-page-frame
       heading="Writing tools"
       help="Jobs the assistant knows how to do."
+      [wide]="detailOpen()"
     >
       <section aria-labelledby="what-heading">
         <h2 id="what-heading">What is a writing tool?</h2>
@@ -371,7 +381,11 @@ function ownPath(row: ToolRow): ApiPath {
 
       @for (group of groups(); track group.origin) {
         <section [attr.data-group]="group.origin">
-          <details [open]="group.origin === 'core'">
+          <details
+            [open]="
+              group.origin === 'core' || group.origin === selectedOrigin()
+            "
+          >
             <summary>
               <h2>{{ group.label }}</h2>
               <span class="count">{{ group.rows.length }}</span>
@@ -437,7 +451,7 @@ function ownPath(row: ToolRow): ApiPath {
       }
 
       @if (detailOpen()) {
-        <section aria-label="Tool detail">
+        <section aria-label="Tool detail" tabindex="-1" #detail>
           <div role="tablist">
             @if (draft() === undefined) {
               <button
@@ -618,6 +632,9 @@ export class ToolsListPage {
   protected readonly actionStatus = signal<string | undefined>(undefined);
   private readonly actionNote =
     viewChild<ElementRef<HTMLElement>>('actionNote');
+  private readonly detail = viewChild<ElementRef<HTMLElement>>('detail');
+  /** True until the detail has taken the focus that was asked for. */
+  private focusPending = false;
   private readonly injector = inject(Injector);
   /** The key of the row whose detail is open, or undefined when none is. A draft has the key `draft`. */
   private readonly selectedKey = signal<string | undefined>(undefined);
@@ -683,6 +700,11 @@ export class ToolsListPage {
     () => this.selectedList()[0],
   );
 
+  /** The origin of the open row: its group opens with the detail, so a saved tool is never hidden in a closed group. */
+  protected readonly selectedOrigin = computed<ToolOrigin | undefined>(
+    () => this.selectedRow()?.origin,
+  );
+
   /** True when the detail shows: a row or a draft is open, and the page is not a phone. */
   protected readonly detailOpen = computed(
     () =>
@@ -715,6 +737,11 @@ export class ToolsListPage {
     this.events.reconcile$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.refresh());
+    // A saved tool's detail is on the page only once the list is read again: the focus waits for it.
+    effect(() => {
+      this.detail();
+      untracked(() => this.focusPendingDetail());
+    });
     this.refresh();
   }
 
@@ -977,6 +1004,28 @@ export class ToolsListPage {
     this.tab.set(tab);
     this.selectedKey.set(key);
     this.ensureTab();
+    if (key !== undefined) this.focusDetail();
+  }
+
+  /**
+   * Moves the focus to the open detail, which scrolls it into view. The list is long and the detail is below it,
+   * so without this an opened or saved tool can look as if nothing happened. A saved tool's row is not in the list
+   * until the list is read again, so the focus waits until the detail is on the page.
+   */
+  private focusDetail(): void {
+    this.focusPending = true;
+    afterNextRender(() => this.focusPendingDetail(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Focuses the detail when a focus is pending and the detail is on the page. */
+  private focusPendingDetail(): void {
+    const detail = this.detail()?.nativeElement;
+    if (this.focusPending && detail !== undefined) {
+      this.focusPending = false;
+      detail.focus();
+    }
   }
 
   /** Opens a draft in the detail on its Source tab (C8). */
@@ -988,6 +1037,7 @@ export class ToolsListPage {
     this.customizing.set(false);
     this.live.set(undefined);
     this.tab.set('source');
+    this.focusDetail();
   }
 
   /**

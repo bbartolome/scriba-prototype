@@ -5,10 +5,11 @@ import { Component, input } from '@angular/core';
  * (one `h1`) and one plain help line, then the page's own content. The column has 16 px of padding
  * on a phone and 24 px from 600 px up, so content never sits flush against the screen edge. The
  * frame adds no other chrome: a page that needs the full width (the files editor, the canvas) does
- * not use it.
+ * not use it. A page whose content needs two columns from 900 px (`wide`) takes a 1120 px column there.
  */
 @Component({
   selector: 'app-page-frame',
+  host: { '[class.wide]': 'wide()' },
   styles: `
     :host {
       display: block;
@@ -23,6 +24,12 @@ import { Component, input } from '@angular/core';
     @media (min-width: 600px) {
       :host {
         padding: 24px;
+      }
+    }
+
+    @media (min-width: 900px) {
+      :host(.wide) {
+        max-width: 1120px;
       }
     }
 
@@ -48,4 +55,7 @@ export class PageFrame {
 
   /** The one plain line under the heading. */
   readonly help = input.required<string>();
+
+  /** True when the page needs a wider column from 900 px (a list with a detail beside it). */
+  readonly wide = input(false);
 }
