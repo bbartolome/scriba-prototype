@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Request } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
 
 // Counts the word-like segments of a text, as the module's word count does for these files.
 function wordsOf(text: string): number {
@@ -21,7 +22,7 @@ test('journey: setup, project from sample, agent run, accept change, manuscript'
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Scriba' })).toBeVisible();
+    await expect(page.locator('app-frame a[href="/"]')).toBeVisible();
     expect(errors).toEqual([]);
     // Records the browser build in the run report (criterion 2, C2d).
     testInfo.annotations.push({
@@ -216,7 +217,7 @@ test('journey: setup, project from sample, agent run, accept change, manuscript'
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
     const mock = process.env.SCRIBA_E2E_MOCK_URL!;
-    const origin = 'http://127.0.0.1:8080';
+    const origin = e2eOrigin;
     // A provider at the summarize-outline scenario, made the app default, so the run never reaches Ollama.
     const created = await page.request.post('/api/providers', {
       headers: { origin },
@@ -289,7 +290,7 @@ test('journey: setup, project from sample, agent run, accept change, manuscript'
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
     const mock = process.env.SCRIBA_E2E_MOCK_URL!;
-    const origin = 'http://127.0.0.1:8080';
+    const origin = e2eOrigin;
     const library = process.env.SCRIBA_E2E_LIBRARY!;
     const draft = join(library, 'demo-book', 'drafts', 'born-to-it.md');
     const versions = join(

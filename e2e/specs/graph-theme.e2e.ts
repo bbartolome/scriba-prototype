@@ -1,6 +1,8 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
+import { openStudioMenu } from '../harness/frame.js';
 
 // GRR-15's styling check (unit criterion 2). Plan: plans/GRR-15.md, section 5 (T5, T6 and T9). Desktop viewport.
 // Each test seeds its own library project and its own graph file, so the order of the tests does not matter. The
@@ -9,7 +11,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const APP_DEFAULT_PATH = '/api/providers/app-default';
-const ORIGIN = 'http://127.0.0.1:8080';
+const ORIGIN = e2eOrigin;
 
 interface AppDefaultReply {
   appDefault: { providerId: string; model: string } | null;
@@ -112,12 +114,14 @@ async function openGraph(
   await expect(page.locator(`[data-node="${anchor}"]`)).toBeVisible();
 }
 
-/** Sets the theme through the Shell's Theme toggle. */
+/** Sets the theme through the Theme toggle in the Studio setup menu, then closes the menu. */
 async function setTheme(page: Page, theme: 'Light' | 'Dark'): Promise<void> {
+  await openStudioMenu(page);
   await page
     .getByRole('radiogroup', { name: 'Theme', exact: true })
     .getByRole('radio', { name: theme, exact: true })
     .click();
+  await page.keyboard.press('Escape');
   await expect(page.locator('html')).toHaveAttribute(
     'data-theme',
     theme.toLowerCase(),

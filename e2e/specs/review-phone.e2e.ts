@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openGoAnywhere } from '../harness/frame.js';
 
 // PST-20's criterion 2 (unit line 24): at 390 by 844, the review queue lists the open changes, shows a
 // diff, and accepts and rejects a change, with no sideways scroll. Plan: plans/PST-20.md, section 4 (E1).
@@ -112,12 +113,15 @@ test('the review queue fits 390 by 844: list, diff, accept and reject work', asy
   await switchButton.click();
   await expect(page).toHaveURL(/\/projects\/phone-review\/chat$/);
 
-  // The nav item of the bottom bar opens the queue.
-  const reviewLink = page
-    .getByRole('navigation', { name: 'Bottom navigation' })
-    .getByRole('link', { name: 'Review', exact: true });
-  await expectReachable(reviewLink);
-  await reviewLink.click();
+  // Go anywhere lists the open book's Review suggestions place, which opens the queue.
+  const field = await openGoAnywhere(page);
+  await field.fill('review');
+  const reviewPlace = page.getByRole('option', {
+    name: 'Review suggestions',
+    exact: true,
+  });
+  await expectReachable(reviewPlace);
+  await reviewPlace.click();
   await expect(page).toHaveURL(/\/projects\/phone-review\/review$/);
   await expect(
     page.getByRole('heading', { name: 'Review', exact: true }),

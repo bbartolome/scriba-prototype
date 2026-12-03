@@ -1,8 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openStudioMenu } from '../harness/frame.js';
 
-// SHL-20's one criterion (units/SHL-20-phone-toolbar.md line 32): at 390 by 844, with the connection
-// label showing, the page does not scroll sideways, and the heading, the label and the theme toggle
-// are each fully inside the viewport. Plan: plans/SHL-20.md, sections 4 and 5.
+// SHL-20's one criterion (units/SHL-20-phone-toolbar.md line 32), carried by the SHL-25 top bar: at 390 by 844,
+// with the connection label showing, the page does not scroll sideways, and the home link, the connection label
+// and the Studio setup gear are each fully inside the viewport. The theme toggle now sits in the Studio setup
+// menu, and the menu must fit too. Plan: plans/SHL-20.md, sections 4 and 5; plans/SHL-25.md.
 const VIEWPORT = { width: 390, height: 844 };
 
 test.use({ viewport: VIEWPORT });
@@ -52,15 +54,16 @@ async function expectFitsViewport(
   }
 }
 
-test('phone toolbar fits 390 by 844 with the connection label showing', async ({
+test('phone top bar fits 390 by 844 with the connection label showing, and the Studio setup menu fits too', async ({
   page,
 }) => {
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));
 
-  const heading = page.getByRole('heading', { name: 'Scriba', level: 1 });
+  // The home link is named for the open book, so it is found by its place in the top bar.
+  const home = page.locator('app-frame a[href="/"]');
+  const gear = page.getByRole('button', { name: 'Studio setup', exact: true });
   const label = page.locator('app-connection-status [data-state]');
-  const toggle = page.getByRole('radiogroup', { name: 'Theme' });
 
   await test.step('reconnecting', async () => {
     // An aborted /events leaves the EventSource in CONNECTING, which the client reports as reconnecting.
@@ -68,7 +71,7 @@ test('phone toolbar fits 390 by 844 with the connection label showing', async ({
     await page.goto('/core-gate');
     await expect(label).toHaveText('Reconnecting');
     await expect(label).toHaveAttribute('data-state', 'reconnecting');
-    await expectFitsViewport(page, 'reconnecting', { heading, label, toggle });
+    await expectFitsViewport(page, 'reconnecting', { home, label, gear });
   });
 
   await test.step('closed', async () => {
@@ -79,7 +82,17 @@ test('phone toolbar fits 390 by 844 with the connection label showing', async ({
     await page.goto('/core-gate');
     await expect(label).toHaveText('Connection lost, retrying');
     await expect(label).toHaveAttribute('data-state', 'closed');
-    await expectFitsViewport(page, 'closed', { heading, label, toggle });
+    await expectFitsViewport(page, 'closed', { home, label, gear });
+  });
+
+  await test.step('menu', async () => {
+    // The theme toggle is in the menu, which opens over the page and must also fit the phone.
+    const menu = await openStudioMenu(page);
+    const toggle = page.getByRole('radiogroup', { name: 'Theme', exact: true });
+    await expect(toggle).toBeVisible();
+    await expectFitsViewport(page, 'menu', { menu, toggle });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
   });
 
   expect(errors, 'page errors').toEqual([]);

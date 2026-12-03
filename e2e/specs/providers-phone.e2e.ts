@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Locator } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
+import { openStudioMenu } from '../harness/frame.js';
 
-// MPR-11's criterion 2 (unit line 22): at 390 by 844 the Providers nav item opens the page, the page fits, and the
-// app default switches there. Plan: plans/MPR-11.md, section 4 (test E1).
+// MPR-11's criterion 2 (unit line 22): at 390 by 844 the AI models item of the Studio setup menu opens the page,
+// the page fits, and the app default switches there. Plan: plans/MPR-11.md, section 4 (test E1).
 test.use({ viewport: { width: 390, height: 844 } });
 
-const origin = 'http://127.0.0.1:8080';
+const origin = e2eOrigin;
 
 interface AppDefaultReply {
   appDefault: { providerId: string; model: string } | null;
@@ -20,7 +22,7 @@ async function expectReachable(locator: Locator): Promise<void> {
   await expect(locator).toBeInViewport({ ratio: 1 });
 }
 
-test('the providers page fits 390 by 844, its nav item opens it, and the app default switches', async ({
+test('the providers page fits 390 by 844, the AI models item opens it, and the app default switches', async ({
   page,
 }) => {
   const errors: Error[] = [];
@@ -58,13 +60,12 @@ test('the providers page fits 390 by 844, its nav item opens it, and the app def
   expect(created.status()).toBe(201);
   const { id: newId } = (await created.json()) as { id: string };
 
-  // The nav item of the five-item bottom bar at the app level opens the page.
+  // The AI models item of the Studio setup menu, opened from the gear in the top bar, opens the page.
   await page.goto('/projects');
-  const providersLink = page
-    .getByRole('navigation', { name: 'Bottom navigation' })
-    .getByRole('link', { name: 'Providers', exact: true });
-  await expectReachable(providersLink);
-  await providersLink.click();
+  const menu = await openStudioMenu(page);
+  const aiModels = menu.getByRole('menuitem', { name: /^AI models/ });
+  await expectReachable(aiModels);
+  await aiModels.click();
   await expect(page).toHaveURL(/\/providers$/);
 
   // The page: its title, the App default select, and the new provider's row.

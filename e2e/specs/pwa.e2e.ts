@@ -30,6 +30,7 @@ import {
   HEALTHZ_ROUTE,
   VERSION_ROUTE,
 } from '@bbartolome/scriba-contracts/platform';
+import { e2ePort } from '../harness/origin.js';
 
 // Specs in this file run with a service worker. Every other spec blocks it (playwright.config.ts).
 test.use({ serviceWorkers: 'allow' });
@@ -44,7 +45,7 @@ const ngswConfigCli = join(
   'service-worker',
   'ngsw-config.js',
 );
-const apiPort = 8080;
+const apiPort = e2ePort;
 const excludedPrefixes = ['/api/', '/healthz', '/events', '/setup'];
 
 type ResponseRecord = {
@@ -551,7 +552,7 @@ test.describe('pwa', () => {
       // The server destroys every new socket, as a network failure does.
       server.setDown(true);
       await page.reload();
-      await expect(page.getByRole('heading', { name: 'Scriba' })).toBeVisible({
+      await expect(page.locator('app-frame a[href="/"]')).toBeVisible({
         timeout: 30_000,
       });
       await expect(page.getByText('Server unreachable')).toBeVisible({

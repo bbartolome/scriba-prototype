@@ -10,10 +10,11 @@ import {
   startMockOpenAI,
   type MockOpenAI,
 } from '../fixtures/mock-openai/server.mjs';
+import { e2ePort, e2eOrigin } from './origin.js';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
-const apiPort = 8080;
-const apiBase = `http://127.0.0.1:${apiPort}`;
+const apiPort = e2ePort;
+const apiBase = e2eOrigin;
 const healthTimeoutMs = 60_000;
 
 export default async function globalSetup(): Promise<() => Promise<void>> {
@@ -40,7 +41,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   return teardown;
 }
 
-// The API always binds 8080 on every interface, so a server already there would pass the health wait.
+// The API binds the e2e port on every interface, so a server already there would pass the health wait.
 function assertPortFree(port: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
@@ -76,6 +77,9 @@ function startApi(library: string): ChildProcess {
     cwd: repoRoot,
     env: {
       PATH: process.env.PATH ?? '',
+      // SCRIBA_PORT sets the origins the API accepts and the setup URL, so it must name the port the suite uses.
+      SCRIBA_E2E_PORT: String(apiPort),
+      SCRIBA_PORT: String(apiPort),
       SCRIBA_BOOKS_DIR: library,
       SCRIBA_PACKS_DIR: join(repoRoot, 'packages/packs'),
       SCRIBA_EXAMPLES_DIR: join(repoRoot, 'examples'),

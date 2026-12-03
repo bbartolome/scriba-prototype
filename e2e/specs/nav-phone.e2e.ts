@@ -1,26 +1,24 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { openStudioMenu } from '../harness/frame.js';
 
-// SHL-23's criteria 1 and 2 (units/SHL-23-phone-bottom-nav-fit.md lines 29 and 30): at 390 by 844,
-// with the ten phone nav items shown, the page does not scroll sideways (N1), and each of the ten
-// bottom nav links stays visible, shrunk, with its label truncated, and none overlaps the title (N2).
-// Plan: plans/SHL-23.md, sections 4 and 6.
+// SHL-23's criteria 1 and 2 (units/SHL-23-phone-bottom-nav-fit.md lines 29 and 30), as the SHL-25 top bar
+// carries them. At 390 by 844, with a long book title, the page does not scroll sideways (N1); the gear, the
+// home link and the Go anywhere button stay visible, and the title is cut with an ellipsis and overlaps no button
+// (N2). The Studio setup menu lists its items, and the menu and the Go anywhere palette fit the phone (N3).
+// Plan: plans/SHL-23.md, sections 4 and 6; plans/SHL-25.md.
 test.use({ viewport: { width: 390, height: 844 } });
 
 const PROJECT = 'nav-phone';
-const TITLE = 'Nav phone with a long title';
-const LABELS = [
-  'Chat',
-  'Projects',
-  'Review',
-  'Files',
-  'Manuscript',
-  'Graphs',
-  'Tools',
-  'Providers',
+const TITLE =
+  'Nav phone with a long title that cannot fit beside the three buttons of the top bar';
+const MENU_LABELS = [
+  'AI models',
+  'Writing tools',
+  'Your books',
   'Settings',
-  'Core gate',
+  'About and shortcuts',
 ];
 
 test.afterAll(async () => {
@@ -66,7 +64,7 @@ async function openProject(page: Page): Promise<void> {
   }
 }
 
-test('the ten bottom nav items show at 390 by 844 and the page does not scroll sideways', async ({
+test('the top bar shows at 390 by 844 and the page does not scroll sideways', async ({
   page,
 }) => {
   const errors: Error[] = [];
@@ -74,10 +72,13 @@ test('the ten bottom nav items show at 390 by 844 and the page does not scroll s
 
   await openProject(page);
 
-  const links = page.locator('nav.bottom .items > a');
-  await expect(links).toHaveCount(10);
-  const labels = await links.locator('span').allTextContents();
-  expect(labels).toEqual(LABELS);
+  await expect(
+    page.getByRole('button', { name: 'Studio setup', exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('app-frame a[href="/"]')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Go anywhere', exact: true }),
+  ).toBeVisible();
 
   const scroll = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -88,7 +89,7 @@ test('the ten bottom nav items show at 390 by 844 and the page does not scroll s
   expect(errors).toEqual([]);
 });
 
-test('each of the ten bottom nav links stays visible, shrunk, with its label truncated, and none overlaps the title', async ({
+test('the long title is cut with an ellipsis, and no button overlaps the home link', async ({
   page,
 }) => {
   const errors: Error[] = [];
@@ -97,103 +98,120 @@ test('each of the ten bottom nav links stays visible, shrunk, with its label tru
   await openProject(page);
 
   const viewport = page.viewportSize()!;
-  const itemsBox = await page.locator('nav.bottom .items').boundingBox();
-  expect(itemsBox).not.toBeNull();
+  const home = page.locator('app-frame a[href="/"]');
+  const title = home.locator('.book');
+  await expect(title).toHaveText(TITLE);
+  const gear = page.getByRole('button', { name: 'Studio setup', exact: true });
+  const search = page.getByRole('button', { name: 'Go anywhere', exact: true });
 
-  const titleSpan = page.locator('nav.bottom span', { hasText: TITLE });
-  await expect(titleSpan).toHaveCount(1);
-  const titleBox = await titleSpan.boundingBox();
-  expect(titleBox).not.toBeNull();
+  const style = await title.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return { textOverflow: computed.textOverflow, overflow: computed.overflow };
+  });
+  expect(style).toEqual({ textOverflow: 'ellipsis', overflow: 'hidden' });
+  const clip = await title.evaluate((element) => ({
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+  }));
+  expect(clip.scrollWidth, 'the long title is cut').toBeGreaterThan(
+    clip.clientWidth,
+  );
 
-  const links = page.locator('nav.bottom .items > a');
-  await expect(links).toHaveCount(10);
-
-  const measures: Record<string, unknown>[] = [];
-  for (let i = 0; i < 10; i++) {
-    const link = links.nth(i);
-    const label = link.locator('span');
-    await expect(link).toBeVisible();
-    await link.scrollIntoViewIfNeeded();
-    await expect(link).toBeInViewport({ ratio: 1 });
-
-    const box = await link.boundingBox();
-    const labelBox = await label.boundingBox();
-    expect(box).not.toBeNull();
-    expect(labelBox).not.toBeNull();
-    const text = (await label.textContent()) ?? '';
-    const style = await label.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return {
-        textOverflow: s.textOverflow,
-        overflowX: s.overflowX,
-        whiteSpace: s.whiteSpace,
-      };
-    });
-    const clip = await label.evaluate((el) => ({
-      scrollWidth: el.scrollWidth,
-      clientWidth: el.clientWidth,
-    }));
-    measures.push({ text, box, labelBox, style, clip });
-
-    expect(
-      box!.x,
-      `${text}: starts inside the viewport`,
-    ).toBeGreaterThanOrEqual(0);
+  // Left to right the bar holds the gear, the home link and the search button, in that order.
+  const gearBox = await gear.boundingBox();
+  const homeBox = await home.boundingBox();
+  const searchBox = await search.boundingBox();
+  const measures = { gear: gearBox, home: homeBox, search: searchBox };
+  console.log(`measures N2: ${JSON.stringify({ clip, ...measures })}`);
+  for (const [name, box] of Object.entries(measures)) {
+    expect(box, `${name} has a box`).not.toBeNull();
+    expect(box!.x, `${name} starts inside the viewport`).toBeGreaterThanOrEqual(
+      0,
+    );
     expect(
       box!.x + box!.width,
-      `${text}: ends inside the viewport`,
+      `${name} ends inside the viewport`,
     ).toBeLessThanOrEqual(viewport.width);
+  }
+  expect(gearBox!.x + gearBox!.width).toBeLessThanOrEqual(homeBox!.x + 0.5);
+  expect(homeBox!.x + homeBox!.width).toBeLessThanOrEqual(searchBox!.x + 0.5);
+  expect(errors).toEqual([]);
+});
+
+test('the Studio setup menu lists its items, and the menu and the palette fit 390 by 844', async ({
+  page,
+}) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+
+  await openProject(page);
+
+  const menu = await openStudioMenu(page);
+  const labels = (await menu.locator('.label').allTextContents()).map((text) =>
+    text.trim(),
+  );
+  expect(labels).toEqual(MENU_LABELS);
+
+  const toggle = page.getByRole('radiogroup', { name: 'Theme', exact: true });
+  await expect(toggle).toBeVisible();
+  const viewport = page.viewportSize()!;
+  for (const [name, locator] of [
+    ['menu', menu],
+    ['theme toggle', toggle],
+  ] as const) {
+    const box = await locator.boundingBox();
+    expect(box, `${name} has a box`).not.toBeNull();
+    expect(box!.x, `${name} starts inside the viewport`).toBeGreaterThanOrEqual(
+      0,
+    );
     expect(
-      box!.width,
-      `${text}: shrunk to its share of the items`,
-    ).toBeLessThanOrEqual(itemsBox!.width / 10 + 0.5);
-    expect(style, `${text}: label is truncated, not wrapped`).toEqual({
-      textOverflow: 'ellipsis',
-      overflowX: 'hidden',
-      whiteSpace: 'nowrap',
-    });
-    expect(
-      labelBox!.width,
-      `${text}: label does not spill out of its link`,
-    ).toBeLessThanOrEqual(box!.width);
+      box!.x + box!.width,
+      `${name} ends inside the viewport`,
+    ).toBeLessThanOrEqual(viewport.width);
   }
 
-  // The Manuscript label is the one that must be cut at this width.
-  const manuscript = measures.find((m) => m.text === 'Manuscript') as {
-    clip: { scrollWidth: number; clientWidth: number };
-  };
-  expect(manuscript.clip.scrollWidth).toBeGreaterThan(
-    manuscript.clip.clientWidth,
+  const documentFits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
   );
+  expect(documentFits).toBe(true);
 
-  // The nav and its items do not scroll sideways.
-  const navScroll = await page.evaluate(() => {
-    const nav = document.querySelector('nav.bottom') as HTMLElement;
-    const items = nav.querySelector('.items') as HTMLElement;
-    return {
-      navScrollWidth: nav.scrollWidth,
-      navClientWidth: nav.clientWidth,
-      navOverflowX: getComputedStyle(nav).overflowX,
-      itemsOverflowX: getComputedStyle(items).overflowX,
-    };
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  // The Go anywhere palette, opened from its button, fits the phone too. It scales in, so its box is read
+  // once the opening animation has ended (the same wait as shell-a11y A1).
+  await page.getByRole('button', { name: 'Go anywhere', exact: true }).click();
+  const palette = page.getByRole('dialog', {
+    name: 'Go anywhere',
+    exact: true,
   });
-  expect(navScroll.navScrollWidth).toBeLessThanOrEqual(
-    navScroll.navClientWidth,
+  await expect(palette).toBeVisible();
+  await expect(page.locator('.mdc-dialog--opening')).toHaveCount(0);
+  const paletteBox = await palette.boundingBox();
+  console.log(`measures N3 palette: ${JSON.stringify(paletteBox)}`);
+  expect(paletteBox, 'palette has a box').not.toBeNull();
+  expect(
+    paletteBox!.x,
+    'palette starts inside the viewport',
+  ).toBeGreaterThanOrEqual(0);
+  expect(
+    paletteBox!.y,
+    'palette starts inside the viewport',
+  ).toBeGreaterThanOrEqual(0);
+  expect(
+    paletteBox!.x + paletteBox!.width,
+    'palette ends inside the viewport',
+  ).toBeLessThanOrEqual(viewport.width);
+  expect(
+    paletteBox!.y + paletteBox!.height,
+    'palette ends inside the viewport',
+  ).toBeLessThanOrEqual(viewport.height);
+  const paletteFits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
   );
-  expect(['auto', 'scroll']).not.toContain(navScroll.navOverflowX);
-  expect(['auto', 'scroll']).not.toContain(navScroll.itemsOverflowX);
+  expect(paletteFits).toBe(true);
 
-  // No link overlaps the title: the last link ends at or before the title starts.
-  const last = measures[9].box as { x: number; width: number };
-  expect(last.x + last.width).toBeLessThanOrEqual(titleBox!.x);
-
-  console.log(
-    `measures N2: ${JSON.stringify({
-      items: itemsBox,
-      title: titleBox,
-      nav: navScroll,
-      links: measures,
-    })}`,
-  );
+  await page.keyboard.press('Escape');
+  await expect(palette).toHaveCount(0);
   expect(errors).toEqual([]);
 });

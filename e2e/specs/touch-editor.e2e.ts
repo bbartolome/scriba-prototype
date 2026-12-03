@@ -131,7 +131,10 @@ test('X2 the editor follows the Dark theme on a tablet', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error));
   await openEditor(page);
 
+  // The Theme toggle is in the Studio setup menu, which a tap on the gear opens.
+  await page.getByRole('button', { name: 'Studio setup', exact: true }).tap();
   const themeGroup = page.getByRole('radiogroup', { name: 'Theme' });
+  await expect(themeGroup).toBeVisible();
   await themeGroup.getByRole('radio', { name: 'Light' }).tap();
   const background = () =>
     page.evaluate(

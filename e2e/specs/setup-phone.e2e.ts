@@ -34,7 +34,9 @@ async function expectPhoneLayout(page: Page): Promise<void> {
   );
   expect(documentFits).toBe(true);
 
-  await expect(page.getByRole('heading', { name: 'Scriba' })).toHaveCount(1);
+  // The top bar is shown once. Its home link is named for the open book, so the link is found by its place.
+  await expect(page.locator('app-frame header')).toHaveCount(1);
+  await expect(page.locator('app-frame a[href="/"]')).toHaveCount(1);
   await expect(page.getByText('This page needs a larger screen')).toHaveCount(
     0,
   );

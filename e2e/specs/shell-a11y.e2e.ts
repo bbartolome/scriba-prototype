@@ -3,16 +3,19 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
+import { openStudioMenu } from '../harness/frame.js';
 
-// SHL-19's criterion 1 (unit line 21): an automated accessibility check of the Shell (nav, landing,
-// notices, editor, diff, card) reports no serious violation in either theme. Plan: plans/SHL-19.md,
-// section 4 (test A, steps A1 to A6), and the extra focus test F1 (U17, D16).
+// SHL-19's criterion 1 (unit line 21): an automated accessibility check of the Shell (the top bar and its
+// menu and palette, landing, notices, editor, diff, card) reports no serious violation in either theme. Plan:
+// plans/SHL-19.md, section 4 (test A, steps A1 to A6), and the extra focus test F1 (U17, D16). SHL-25 replaced
+// the navigation of step A1 with the top bar, the Studio setup menu and the Go anywhere palette (plans/SHL-25.md).
 
 const PROJECT = 'shell-a11y';
 const DESKTOP = { width: 1280, height: 800 };
 const TABLET = { width: 1024, height: 768 };
 const PHONE = { width: 390, height: 844 };
-const ORIGIN = 'http://127.0.0.1:8080';
+const ORIGIN = e2eOrigin;
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 
@@ -128,11 +131,9 @@ async function scan(
   page: Page,
   label: string,
   include: string[],
-  exclude?: string,
 ): Promise<void> {
   let builder = new AxeBuilder({ page });
   for (const selector of include) builder = builder.include(selector);
-  if (exclude) builder = builder.exclude(exclude);
   const results = await builder.analyze();
   const describe = (v: (typeof results.violations)[number]) =>
     `${v.id} [${v.impact}] ${v.nodes
@@ -217,45 +218,44 @@ test('criterion 1: axe finds no serious violation in the Shell, in light and dar
     ).toBeVisible({ timeout: 15_000 });
   });
 
-  await test.step('A1 nav', async () => {
+  await test.step('A1 frame', async () => {
     for (const theme of THEMES) {
       await setTheme(page, theme);
+      for (const [name, viewport] of [
+        ['desktop', DESKTOP],
+        ['tablet', TABLET],
+        ['phone', PHONE],
+      ] as const) {
+        await page.setViewportSize(viewport);
+        await page.goto(`/projects/${PROJECT}/chat`);
+        await expect(page.locator('app-frame header')).toBeVisible();
+        await scan(page, `frame ${theme} ${name}`, ['app-frame']);
+      }
+
+      // The Studio setup menu, opened from its gear on the desktop. Escape closes it.
       await page.setViewportSize(DESKTOP);
-      await page.goto(`/projects/${PROJECT}/chat`);
-      await expect(
-        page.getByRole('navigation', { name: 'Side navigation', exact: true }),
-      ).toBeVisible();
-      await scan(
-        page,
-        `nav ${theme} desktop`,
-        ['mat-toolbar', 'app-nav'],
-        'app-active-project-nav',
-      );
+      const menu = await openStudioMenu(page);
+      await scan(page, `menu ${theme} desktop`, ['[role="menu"]']);
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
 
-      await page.setViewportSize(TABLET);
-      await expect(
-        page.getByRole('navigation', { name: 'Navigation rail', exact: true }),
-      ).toBeVisible();
-      await scan(
-        page,
-        `nav ${theme} tablet`,
-        ['mat-toolbar', 'app-nav'],
-        'app-active-project-nav',
-      );
-
-      await page.setViewportSize(PHONE);
-      await expect(
-        page.getByRole('navigation', {
-          name: 'Bottom navigation',
+      // The Go anywhere palette, opened with Ctrl+K on the desktop and on the phone. Escape closes it.
+      for (const viewport of [DESKTOP, PHONE]) {
+        await page.setViewportSize(viewport);
+        await page.keyboard.press('Control+k');
+        const palette = page.getByRole('dialog', {
+          name: 'Go anywhere',
           exact: true,
-        }),
-      ).toBeVisible();
-      await scan(
-        page,
-        `nav ${theme} phone`,
-        ['mat-toolbar', 'app-nav'],
-        'app-active-project-nav',
-      );
+        });
+        await expect(palette).toBeVisible();
+        // The dialog scales in for a moment; axe must read it once the opening animation has ended.
+        await expect(page.locator('.mdc-dialog--opening')).toHaveCount(0);
+        await scan(page, `palette ${theme} ${viewport.width}`, [
+          '[role="dialog"][aria-label="Go anywhere"]',
+        ]);
+        await page.keyboard.press('Escape');
+        await expect(palette).toHaveCount(0);
+      }
       await page.setViewportSize(DESKTOP);
     }
   });
@@ -414,7 +414,9 @@ test('criterion 1: axe finds no serious violation in the Shell, in light and dar
   expect(errors).toEqual([]);
 });
 
-test('focus order: side nav', async ({ page }) => {
+test('focus order: the top bar, from the Studio setup gear to Go anywhere', async ({
+  page,
+}) => {
   await signIn(page);
   await seed(join(process.env.SCRIBA_E2E_LIBRARY!, PROJECT));
   await activate(page);
@@ -422,26 +424,27 @@ test('focus order: side nav', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto(`/projects/${PROJECT}/chat`);
 
-  const links = page
-    .getByRole('navigation', { name: 'Side navigation', exact: true })
-    .getByRole('link');
-  const count = await links.count();
-  expect(count).toBeGreaterThan(1);
+  // The top bar's controls in DOM order: the gear, the home link named for the book, and Go anywhere.
+  const controls: Locator[] = [
+    page.getByRole('button', { name: 'Studio setup', exact: true }),
+    page.locator('app-frame a[href="/"]'),
+    page.getByRole('button', { name: /^Go anywhere/ }),
+  ];
 
   const isFocused = (locator: Locator) =>
     locator.evaluate((element) => element === document.activeElement);
 
-  // Tab until the first link of the side nav has focus.
+  // Tab until the gear has focus.
   let reached = false;
   for (let i = 0; i < 40 && !reached; i += 1) {
     await page.keyboard.press('Tab');
-    reached = await isFocused(links.nth(0));
+    reached = await isFocused(controls[0]!);
   }
-  expect(reached, 'the first side nav link is reached by Tab').toBe(true);
+  expect(reached, 'the Studio setup gear is reached by Tab').toBe(true);
 
-  // Each next link follows in DOM order.
-  for (let i = 1; i < count; i += 1) {
+  // Each next control follows in DOM order.
+  for (let i = 1; i < controls.length; i += 1) {
     await page.keyboard.press('Tab');
-    await expect(links.nth(i)).toBeFocused();
+    await expect(controls[i]!).toBeFocused();
   }
 });

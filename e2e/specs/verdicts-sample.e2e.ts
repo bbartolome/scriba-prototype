@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
 
 // AGL-19 T2 (unit line 22). Plan: plans/AGL-19.md, section 4.3 and section 4.2 (the scripted turns).
 // The grounding check of the nonfiction sample's chapter 4 draft, on a fresh copy made by "start from
@@ -15,7 +16,7 @@ const ACTIVE_PATH = '/api/project-store/active';
 const APP_DEFAULT_PATH = '/api/providers/app-default';
 const CHECK_PATH = '/api/agent-loop/grounding';
 const CURRENT_RUN_PATH = '/api/agent-loop/runs/current';
-const ORIGIN = 'http://127.0.0.1:8080';
+const ORIGIN = e2eOrigin;
 
 interface AppDefaultReply {
   appDefault: { providerId: string; model: string } | null;

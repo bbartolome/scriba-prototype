@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openGoAnywhere } from '../harness/frame.js';
 
-// SHL-19's criterion 2 (unit line 22): the e2e phone-viewport check passes. At 390 by 844 the bottom nav
-// shows Review, the review opens and Accept writes the proposed text, and the typed text is saved byte
-// for byte (the typing leg is OP-2). Plan: plans/SHL-19.md, section 4 (test P).
+// SHL-19's criterion 2 (unit line 22): the e2e phone-viewport check passes. At 390 by 844 the Go anywhere
+// palette opens Review suggestions, the review opens and Accept writes the proposed text, and the typed text
+// is saved byte for byte (the typing leg is OP-2). Plan: plans/SHL-19.md, section 4 (test P).
 test.use({ viewport: { width: 390, height: 844 } });
 
 const PROJECT = 'shell-phone';
@@ -125,17 +126,14 @@ test('criterion 2: phone viewport: bottom nav, review and typing', async ({
   await activate(page);
 
   await test.step('review', async () => {
-    const bottomNav = page.getByRole('navigation', {
-      name: 'Bottom navigation',
+    const field = await openGoAnywhere(page);
+    await field.fill('review');
+    const reviewPlace = page.getByRole('option', {
+      name: 'Review suggestions',
       exact: true,
     });
-    await expect(bottomNav).toBeVisible();
-    const reviewLink = bottomNav.getByRole('link', {
-      name: 'Review',
-      exact: true,
-    });
-    await expectReachable(reviewLink);
-    await reviewLink.click();
+    await expectReachable(reviewPlace);
+    await reviewPlace.click();
     await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/review$`));
     await expect(
       page.getByRole('heading', { name: 'Review', exact: true }),

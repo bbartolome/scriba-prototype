@@ -1,6 +1,7 @@
 import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
 
 // GRR-17 criterion 1 (T1) and the Scope's sample run (S1), the extension of unit units/GRR-17-canvas-gate.md
 // (Scope line 17; criterion 1 at line 21). Plan: plans/GRR-17.md, sections 4.1, 4.2 and 4.3.
@@ -12,7 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 // (lines 20 to 23). It is still the desktop class (device-class.ts lines 63 and 100 to 101). No pan, no zoom.
 test.use({ viewport: { width: 2560, height: 1800 } });
 
-const ORIGIN = 'http://127.0.0.1:8080';
+const ORIGIN = e2eOrigin;
 const ACTIVE_PATH = '/api/project-store/active';
 const APP_DEFAULT_PATH = '/api/providers/app-default';
 const SCENARIO = 'recipe-chapter-opening';

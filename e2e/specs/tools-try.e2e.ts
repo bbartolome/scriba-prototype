@@ -8,6 +8,7 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { e2eOrigin } from '../harness/origin.js';
 
 // TRG-16's running-app check (unit line 22). Plan: plans/TRG-16.md, section 4, step 9 and test E1.
 // The composed app the harness starts, with the mock OpenAI server behind the app default. The cold-open
@@ -22,7 +23,7 @@ const FIXTURE = fileURLToPath(
 const PROJECT = 'tools-try';
 const ACTIVE_PATH = '/api/project-store/active';
 const APP_DEFAULT_PATH = '/api/providers/app-default';
-const ORIGIN = 'http://127.0.0.1:8080';
+const ORIGIN = e2eOrigin;
 
 interface AppDefaultReply {
   appDefault: { providerId: string; model: string } | null;

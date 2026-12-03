@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
+import { e2eOrigin } from './harness/origin.js';
 
 const e2eDir = fileURLToPath(new URL('.', import.meta.url));
 const ci = Boolean(process.env.CI);
@@ -17,7 +18,7 @@ export default defineConfig({
     ['json', { outputFile: join(e2eDir, 'test-results', 'report.json') }],
   ],
   use: {
-    baseURL: 'http://127.0.0.1:8080',
+    baseURL: e2eOrigin,
     trace: ci ? 'retain-on-failure' : 'off',
     // Specs run without a service worker; pwa.e2e.ts allows it. page.route does not see requests a worker handles.
     serviceWorkers: 'block',
