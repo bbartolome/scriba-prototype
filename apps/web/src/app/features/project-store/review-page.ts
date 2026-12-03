@@ -13,7 +13,6 @@ import {
   toObservable,
   toSignal,
 } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { ActivatedRoute } from '@angular/router';
 import type {
@@ -70,6 +69,12 @@ interface Notice {
 }
 
 const DISCARDED = 'The proposal changed, so your edit was discarded.';
+
+/**
+ * A group's date, in the local time zone as Angular's `mediumDate` shows it (`Nov 14, 2026`). It is `Intl` and not
+ * the `DatePipe`: importing `@angular/common`'s date pipe pulls its locale code into the shell's initial bundle.
+ */
+const GROUP_DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 
 const CONFLICT_MESSAGES: Record<string, string> = {
   'base-changed': 'The file changed after this change was proposed.',
@@ -135,7 +140,7 @@ function stringsOf(value: unknown): string[] {
  * the edited text is sent as `content` on accept. Live events keep the list current.
  */
 @Component({
-  imports: [DiffView, DatePipe, MatButton],
+  imports: [DiffView, MatButton],
   selector: 'app-review-page',
   styles: [
     PROJECT_CONTROL_STYLES,
@@ -216,9 +221,7 @@ function stringsOf(value: unknown): string[] {
         <section>
           <h3>
             {{ group.title }}
-            <time [attr.datetime]="group.at">{{
-              group.at | date: 'mediumDate'
-            }}</time>
+            <time [attr.datetime]="group.at">{{ dateOf(group.at) }}</time>
           </h3>
           <p class="source">
             <small>{{ group.source }}</small>
@@ -366,6 +369,11 @@ function stringsOf(value: unknown): string[] {
   `,
 })
 export class ReviewPage {
+  /** A group's local date, as the heading shows it. */
+  protected dateOf(at: string): string {
+    return GROUP_DATE.format(new Date(at));
+  }
+
   private readonly api = inject(API_CLIENT);
   private readonly events = inject(SSE_CLIENT);
   private readonly route = inject(ActivatedRoute);
