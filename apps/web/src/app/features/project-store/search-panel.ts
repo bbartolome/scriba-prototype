@@ -113,13 +113,8 @@ function failureMessage(error: unknown): string {
       .snippet {
         display: block;
       }
-
-      /* The scope toggles and the result links are touch targets on a phone, so they are 44 px tall there. */
+      /* The result links are touch targets on a phone, so they are 44 px tall there. */
       @media ${PHONE_QUERY} {
-        mat-button-toggle {
-          min-height: 44px;
-        }
-
         a {
           display: flex;
           align-items: center;

@@ -49,7 +49,8 @@ export const PROJECT_CONTROL_STYLES = `
       font-size: 16px;
     }
 
-    .mat-mdc-button-base {
+    .mat-mdc-button-base,
+    mat-button-toggle {
       min-height: 44px;
     }
   }

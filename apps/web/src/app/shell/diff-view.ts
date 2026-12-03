@@ -23,6 +23,7 @@ import {
 import { EditorState, type Extension, Text } from '@codemirror/state';
 import { EditorView, highlightSpecialChars } from '@codemirror/view';
 import { DeviceClassService } from './device-class';
+import { PROJECT_CONTROL_STYLES } from './project-controls';
 import {
   documentExtensions,
   documentText,
@@ -273,44 +274,47 @@ function createSplit(
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-      max-width: 100%;
-    }
-    .diff-view {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
-      min-width: 0;
-    }
-    /* A line wider than the box scrolls inside it, so the diff does not widen the card or the page. */
-    .diff-body {
-      min-width: 0;
-      max-width: 100%;
-      overflow-x: auto;
-    }
-    .diff-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .diff-path {
-      overflow-wrap: anywhere;
-      font-family: ui-monospace, SFMono-Regular, monospace;
-    }
-    .diff-conflict {
-      margin: 0;
-      color: var(--mat-sys-error);
-    }
-    .diff-none {
-      margin: 0;
-      color: var(--mat-sys-on-surface-variant);
-    }
-  `,
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      :host {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+      }
+      .diff-view {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        min-width: 0;
+      }
+      /* A line wider than the box scrolls inside it, so the diff does not widen the card or the page. */
+      .diff-body {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      .diff-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .diff-path {
+        overflow-wrap: anywhere;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+      }
+      .diff-conflict {
+        margin: 0;
+        color: var(--mat-sys-error);
+      }
+      .diff-none {
+        margin: 0;
+        color: var(--mat-sys-on-surface-variant);
+      }
+    `,
+  ],
 })
 export class DiffView {
   readonly path = input.required<string>();
