@@ -139,6 +139,39 @@ function editRow(
   return click(fixture, buttonIn(row(fixture, id), 'Edit'));
 }
 
+/** The guided add flow, while it is open. */
+function flowOf(fixture: ComponentFixture<unknown>): HTMLElement {
+  const flow = root(fixture).querySelector<HTMLElement>('app-guided-add');
+  if (!flow) throw new Error('The add flow is not open.');
+  return flow;
+}
+
+/** The radio of one card in step 1 of the guided flow. Angular binds the value as a property. */
+function cardOf(
+  fixture: ComponentFixture<unknown>,
+  id: string,
+): HTMLInputElement {
+  const radio = [
+    ...flowOf(fixture).querySelectorAll<HTMLInputElement>(
+      'input[type="radio"]',
+    ),
+  ].find((element) => element.value === id);
+  if (!radio) throw new Error(`No card "${id}".`);
+  return radio;
+}
+
+/** The control with this name in the guided flow. */
+function flowControl(
+  fixture: ComponentFixture<unknown>,
+  name: string,
+): HTMLInputElement | HTMLSelectElement {
+  const element = flowOf(fixture).querySelector<
+    HTMLInputElement | HTMLSelectElement
+  >(`[name="${name}"]`);
+  if (!element) throw new Error(`No flow control "${name}".`);
+  return element;
+}
+
 function requestsTo(
   doubles: ShellTestDoubles,
   method: 'GET' | 'POST',
@@ -296,11 +329,16 @@ describe('connection test', () => {
     expect(text).not.toContain(CONTEXT_SENTENCE);
     expect(text).toContain(EMPTY_LIST);
 
-    // (d) The Ollama preset in add mode: the context sentence once, from the note, and no pull note, because the list is unsaved.
-    await click(fixture, buttonIn(root(fixture), 'Ollama'));
-    text = formOf(fixture).textContent;
+    // (d) The Ollama preset in the guided flow's model step: the context sentence once, and the pull line
+    // once as guidance, because no model list exists before the save (the flow's own model step).
+    await click(fixture, buttonIn(root(fixture), 'Add an AI'));
+    await click(fixture, cardOf(fixture, 'ollama'));
+    await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+    await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+    text = flowOf(fixture).textContent;
     expect(occurrences(text, CONTEXT_SENTENCE)).toBe(1);
-    expect(text).not.toContain('Pull a model on the host');
+    expect(occurrences(text, PULL_NOTE)).toBe(1);
+    expect(text).not.toContain(EMPTY_LIST);
   });
 
   it('E1 the test sends the saved id or the draft, and the typed key only in that request', async () => {
@@ -332,10 +370,12 @@ describe('connection test', () => {
       },
     ]);
 
-    // (b) Add from the OpenRouter preset: the request carries the draft, with the same key.
-    await click(fixture, buttonIn(root(fixture), 'OpenRouter'));
-    await setValue(fixture, control(fixture, 'key'), KEY);
-    await click(fixture, buttonIn(formOf(fixture), 'Test connection'));
+    // (b) Add from the OpenRouter card of the guided flow: step 2 tests the draft, with the same key.
+    await click(fixture, buttonIn(root(fixture), 'Add an AI'));
+    await click(fixture, cardOf(fixture, 'openrouter'));
+    await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+    await setValue(fixture, flowControl(fixture, 'key'), KEY);
+    await click(fixture, buttonIn(flowOf(fixture), 'Test connection'));
     expect(testRequests(doubles).slice(1)).toEqual([
       {
         method: 'POST',

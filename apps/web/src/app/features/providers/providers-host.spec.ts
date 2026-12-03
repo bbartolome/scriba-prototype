@@ -14,11 +14,7 @@ import {
   type ShellTestDoubles,
 } from '../../shell/testing/test-doubles';
 import { ProvidersPanel } from './providers.routes';
-import {
-  installProvidersServer,
-  readView,
-  serveModels,
-} from './providers-test-server';
+import { installProvidersServer, readView } from './providers-test-server';
 
 // The panel in a host page that has no settings route and no providers route.
 
@@ -131,11 +127,17 @@ describe('providers panel in a host page', () => {
     harness.detectChanges();
     stillOnHost();
 
-    // Add a custom provider.
+    // Add a custom provider through the guided flow: "Another server", then its name and address.
     const created = readView(MY_LOCAL_LLAMA);
     doubles.api.respond('POST', '/api/providers', created);
-    serveModels(doubles.api, 'my-local-llama', []);
-    await click(fixture, buttonIn(scope, 'Custom URL'));
+    await click(fixture, buttonIn(scope, 'Add an AI'));
+    stillOnHost();
+    const card = [
+      ...scope.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    ].find((radio) => radio.value === 'another');
+    if (!card) throw new Error('No another-server card.');
+    await click(fixture, card);
+    await click(fixture, buttonIn(scope, 'Next'));
     stillOnHost();
     const name = scope.querySelector<HTMLInputElement>('[name="label"]');
     const baseURL = scope.querySelector<HTMLInputElement>('[name="baseURL"]');
@@ -144,7 +146,8 @@ describe('providers panel in a host page', () => {
     stillOnHost();
     await setValue(fixture, baseURL, 'http://localhost:9000/v1');
     stillOnHost();
-    await click(fixture, buttonIn(scope, 'Save'));
+    await click(fixture, buttonIn(scope, 'Next'));
+    await click(fixture, buttonIn(scope, 'Save, keep the current default'));
     stillOnHost();
     expect(rowIds(scope)).toEqual(['ollama', 'my-local-llama']);
 

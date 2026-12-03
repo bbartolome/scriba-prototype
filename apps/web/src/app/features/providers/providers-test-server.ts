@@ -4,6 +4,7 @@ import type {
   ProviderConfig,
   ProviderRead,
 } from '@bbartolome/scriba-contracts/providers';
+import { ApiError } from '../../shell/api-error';
 import type { FakeApiClient } from '../../shell/testing/test-doubles';
 
 // Helpers for the providers specs. Types only from the contract, and no vitest import: the app
@@ -60,5 +61,77 @@ export function installProvidersServer(
       serveModels(api, provider.id, state.models?.[provider.id] ?? []),
     );
   }
+  installEffectiveModel(api, state);
   return served;
+}
+
+/**
+ * The reply of `GET /api/providers/effective-model` for the state, as the API's resolution gives it
+ * (no project): the app default's model, else the provider's model, else the first listed model
+ * (source auto). A missing default, or one that names no provider, is NOT_CONFIGURED.
+ */
+function installEffectiveModel(
+  api: FakeApiClient,
+  state: ProvidersServerState,
+): void {
+  const path = '/api/providers/effective-model';
+  const choice = state.appDefault;
+  const provider =
+    choice === null
+      ? undefined
+      : state.providers.find((entry) => entry.id === choice.providerId);
+  if (choice === null) {
+    api.fail(
+      'GET',
+      path,
+      new ApiError(409, 'PROVIDER_NOT_CONFIGURED', 'No app default is set.'),
+    );
+    return;
+  }
+  if (provider === undefined) {
+    api.fail(
+      'GET',
+      path,
+      new ApiError(
+        409,
+        'PROVIDER_NOT_CONFIGURED',
+        'The app default names a provider that does not exist.',
+      ),
+    );
+    return;
+  }
+  if (choice.model !== '') {
+    api.respond('GET', path, effectiveReply(provider, choice.model, 'app'));
+    return;
+  }
+  if (provider.model !== '') {
+    api.respond('GET', path, effectiveReply(provider, provider.model, 'app'));
+    return;
+  }
+  const listed = state.models?.[provider.id] ?? [];
+  if (listed.length === 0) {
+    api.fail(
+      'GET',
+      path,
+      new ApiError(
+        409,
+        'PROVIDER_NOT_CONFIGURED',
+        'The provider lists no models.',
+      ),
+    );
+    return;
+  }
+  api.respond('GET', path, effectiveReply(provider, listed[0] ?? '', 'auto'));
+}
+
+function effectiveReply(
+  provider: ProviderRead,
+  model: string,
+  source: 'app' | 'auto',
+): object {
+  return {
+    choice: { providerId: provider.id, model },
+    source,
+    contextSize: provider.contextSize,
+  };
 }

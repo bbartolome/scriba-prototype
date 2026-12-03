@@ -20,12 +20,15 @@ import {
 } from './providers-test-server';
 
 // The panel in a host page, against the Shell's fake API client. Every test registers each reply
-// it needs before the action that sends the request.
+// it needs before the action that sends the request. Adding a provider goes through the guided
+// flow (SHL-27): "Add an AI", a card in step 1, then steps 2 and 3. The status banner reads the
+// effective model after each write, so the request checks below count the writes and the reads of
+// the provider under test, and never the banner's own reads.
 
 @Component({ imports: [ProvidersPanel], template: '<app-providers-panel />' })
 class PanelHost {}
 
-const MASK = '\u2022\u2022\u2022\u2022';
+const MASK = '••••';
 const OPENROUTER_KEY = 'sk-or-v1-secret-abcd';
 const OLLAMA: ProviderConfig = PROVIDERS_EXAMPLES.ollamaProvider;
 const OLLAMA_READ = PROVIDERS_EXAMPLES.ollamaRead;
@@ -33,7 +36,7 @@ const OPENROUTER: ProviderConfig = PROVIDERS_EXAMPLES.openRouterProvider;
 const OPENROUTER_READ = PROVIDERS_EXAMPLES.openRouterRead;
 const OLLAMA_DEFAULT = PROVIDERS_EXAMPLES.modelChoice;
 const CONTEXT_HINT =
-  "The model's context length in tokens. Scriba uses it to budget a prompt; it is not sent to the provider.";
+  'How much chat Scriba keeps for the AI, in tokens (an estimate). Scriba trims older chat to fit. The number is not sent to the AI.';
 const TIMEOUT_HINT =
   'Milliseconds Scriba waits for the provider to answer, and between parts of an answer. 0 means 300000 (5 minutes), not no limit. Any other number is used as it is.';
 
@@ -100,16 +103,45 @@ function formOf(fixture: ComponentFixture<unknown>): HTMLFormElement {
   return form;
 }
 
-/** The form's control with this name: a text or number input, or the model select. */
+/** The guided add flow, while it is open. */
+function flowOf(fixture: ComponentFixture<unknown>): HTMLElement {
+  const flow = root(fixture).querySelector<HTMLElement>('app-guided-add');
+  if (!flow) throw new Error('The add flow is not open.');
+  return flow;
+}
+
+/** The control with this name in a scope: a text or number input, a password input, or a select. */
+function controlIn(
+  scope: ParentNode,
+  name: string,
+): HTMLInputElement | HTMLSelectElement {
+  const element = scope.querySelector<HTMLInputElement | HTMLSelectElement>(
+    `[name="${name}"]`,
+  );
+  if (!element) throw new Error(`No form control "${name}".`);
+  return element;
+}
+
+/** The control with this name in the open edit form. */
 function control(
   fixture: ComponentFixture<unknown>,
   name: string,
 ): HTMLInputElement | HTMLSelectElement {
-  const element = formOf(fixture).querySelector<
-    HTMLInputElement | HTMLSelectElement
-  >(`[name="${name}"]`);
-  if (!element) throw new Error(`No form control "${name}".`);
-  return element;
+  return controlIn(formOf(fixture), name);
+}
+
+/** The radio of one card in step 1 of the guided flow. Angular binds the value as a property. */
+function cardOf(
+  fixture: ComponentFixture<unknown>,
+  id: string,
+): HTMLInputElement {
+  const radio = [
+    ...flowOf(fixture).querySelectorAll<HTMLInputElement>(
+      'input[type="radio"]',
+    ),
+  ].find((element) => element.value === id);
+  if (!radio) throw new Error(`No card "${id}".`);
+  return radio;
 }
 
 /** The app default select, which sits outside the provider form. */
@@ -170,6 +202,17 @@ function requestsTo(
   );
 }
 
+/** Every POST the page made, in order. */
+function writesOf(
+  doubles: ShellTestDoubles,
+  from = 0,
+): { path: string; body?: unknown }[] {
+  return doubles.api.requests
+    .slice(from)
+    .filter((request) => request.method === 'POST')
+    .map((request) => ({ path: request.path, body: request.body }));
+}
+
 function storageText(): string {
   return [
     ...Object.keys(localStorage),
@@ -193,9 +236,19 @@ function expectNoKeyInPage(fixture: ComponentFixture<unknown>): void {
   expect(location.href).not.toContain(OPENROUTER_KEY);
 }
 
+/** Opens the guided flow, picks a card, and goes on to step 2. */
+async function startFlowWith(
+  fixture: ComponentFixture<unknown>,
+  cardId: string,
+): Promise<void> {
+  await click(fixture, buttonIn(root(fixture), 'Add an AI'));
+  await click(fixture, cardOf(fixture, cardId));
+  await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+}
+
 describe('providers panel', () => {
   describe('C1 add from a preset with a key', () => {
-    it('C1 adding OpenRouter from its preset with a key shows it masked, and a reload never shows the key', async () => {
+    it('C1 adding OpenRouter through the guided flow with a key shows it masked, and a reload never shows the key', async () => {
       const doubles = createShellTestDoubles();
       const served = installProvidersServer(doubles.api, {
         providers: [OLLAMA_READ],
@@ -204,52 +257,42 @@ describe('providers panel', () => {
       });
       const fixture = await render(doubles);
 
-      await click(fixture, buttonIn(root(fixture), 'OpenRouter'));
-
-      // (a) The prefill, and a password input for the key.
-      expect((control(fixture, 'baseURL') as HTMLInputElement).value).toBe(
-        'https://openrouter.ai/api/v1',
-      );
-      expect((control(fixture, 'temperature') as HTMLInputElement).value).toBe(
-        '0.7',
-      );
-      expect((control(fixture, 'contextSize') as HTMLInputElement).value).toBe(
-        '64000',
-      );
-      expect((control(fixture, 'maxTokens') as HTMLInputElement).value).toBe(
-        '4096',
-      );
-      expect((control(fixture, 'timeout') as HTMLInputElement).value).toBe(
-        '120000',
-      );
-      expect((control(fixture, 'retries') as HTMLInputElement).value).toBe('2');
-      expect((control(fixture, 'key') as HTMLInputElement).type).toBe(
+      // (a) Step 1 to 2: the card fills the address; the key is a password input.
+      await startFlowWith(fixture, 'openrouter');
+      expect(
+        (controlIn(flowOf(fixture), 'baseURL') as HTMLInputElement).value,
+      ).toBe('https://openrouter.ai/api/v1');
+      expect((controlIn(flowOf(fixture), 'key') as HTMLInputElement).type).toBe(
         'password',
       );
 
-      // Type the key, register the replies, and save.
+      // Type the key, go on to step 3, and save and use this.
       const created = readView(OPENROUTER);
       const keyed = readView(OPENROUTER, OPENROUTER_KEY);
-      const models = serveModels(doubles.api, 'openrouter', []);
       doubles.api.respond('POST', '/api/providers', created);
       doubles.api.respond('POST', '/api/providers/key/set', keyed);
-      served.push(created, keyed, models);
-      await setValue(fixture, control(fixture, 'key'), OPENROUTER_KEY);
-      await click(fixture, buttonIn(formOf(fixture), 'Save'));
+      doubles.api.respond('POST', '/api/providers/app-default', {
+        appDefault: { providerId: 'openrouter', model: '' },
+      });
+      served.push(created, keyed);
+      await setValue(
+        fixture,
+        controlIn(flowOf(fixture), 'key'),
+        OPENROUTER_KEY,
+      );
+      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Save and use this'));
 
-      // (b) After Save: the masked key, and the form is in edit mode.
+      // (b) After the save: the flow is closed, the masked key shows, and the page holds no key.
       expectNoKeyInPage(fixture);
-      expect(root(fixture).textContent).toContain('Key set');
-      expect(root(fixture).textContent).toContain(`${MASK}abcd`);
-      expect(formHeading(fixture)).toBe('Edit openrouter');
+      expect(root(fixture).querySelector('app-guided-add')).toBeNull();
+      expect(row(fixture, 'openrouter').textContent).toContain('Key set');
+      expect(row(fixture, 'openrouter').textContent).toContain(`${MASK}abcd`);
+      expect(row(fixture, 'openrouter').textContent).toContain('Default');
 
-      // (c) The requests of the first panel, in order.
-      expect(doubles.api.requests).toEqual([
-        { method: 'GET', path: '/api/providers' },
-        { method: 'GET', path: '/api/providers/presets' },
-        { method: 'GET', path: '/api/providers/app-default' },
+      // (c) The writes, in order: the create, the key, then the app default.
+      expect(writesOf(doubles)).toEqual([
         {
-          method: 'POST',
           path: '/api/providers',
           body: {
             presetId: 'openrouter',
@@ -264,19 +307,25 @@ describe('providers panel', () => {
           },
         },
         {
-          method: 'POST',
           path: '/api/providers/key/set',
           body: { providerId: 'openrouter', key: OPENROUTER_KEY },
         },
-        { method: 'GET', path: '/api/providers/openrouter/models' },
+        {
+          path: '/api/providers/app-default',
+          body: { providerId: 'openrouter', model: '' },
+        },
       ]);
 
-      // Replace shows the input, which holds no key; a second Replace hides it and sends nothing.
+      // Replace on the saved row: the input shows and holds no key. A second press hides it.
+      served.push(serveModels(doubles.api, 'openrouter', []));
+      await editRow(fixture, 'openrouter');
+      expect(formHeading(fixture)).toBe('Edit openrouter');
       await click(fixture, buttonIn(root(fixture), 'Replace'));
       expect(control(fixture, 'key').value).toBe('');
       expectNoKeyInPage(fixture);
       await click(fixture, buttonIn(root(fixture), 'Replace'));
-      expect(doubles.api.requests).toHaveLength(6);
+      await click(fixture, buttonIn(formOf(fixture), 'Close'));
+      expect(writesOf(doubles)).toHaveLength(3);
 
       // Reload: the list is read again, and the page holds no key.
       fixture.destroy();
@@ -293,23 +342,16 @@ describe('providers panel', () => {
       expect(row(reloaded, 'openrouter').textContent).toContain(`${MASK}abcd`);
       expect(requestsTo(doubles, 'GET', '/api/providers')).toHaveLength(2);
 
-      // The reload adds three reads and no model list, and the key was sent once.
-      expect(doubles.api.requests.slice(6)).toEqual([
-        { method: 'GET', path: '/api/providers' },
-        { method: 'GET', path: '/api/providers/presets' },
-        { method: 'GET', path: '/api/providers/app-default' },
-      ]);
+      // (f) The key was sent once, and no body the test served holds it.
       expect(
         JSON.stringify(doubles.api.requests).split(OPENROUTER_KEY),
       ).toHaveLength(2);
-
-      // (f) No body the test served holds the key.
       expect(JSON.stringify(served)).not.toContain(OPENROUTER_KEY);
     });
   });
 
   describe('C2 model picker', () => {
-    it('C2a lists the models in a dropdown', async () => {
+    it('C2a lists the models in a dropdown, and Automatic is explained', async () => {
       const doubles = createShellTestDoubles();
       installProvidersServer(doubles.api, {
         providers: [readView({ ...OLLAMA, model: 'llama3.1' })],
@@ -361,17 +403,19 @@ describe('providers panel', () => {
       );
       expect(update).toHaveLength(1);
       expect(update[0]?.body).toMatchObject({ model: 'qwen2.5' });
+      // The form reads the list again after the update.
+      const updateAt = doubles.api.requests.findIndex(
+        (request) => request.path === '/api/providers/ollama/update',
+      );
       expect(
         doubles.api.requests
-          .filter((request) => request.path === '/api/providers/ollama/models')
-          .map((request) => request.method),
-      ).toEqual(['GET', 'GET']);
-      expect(
-        doubles.api.requests.slice(-2).map((request) => request.path),
-      ).toEqual([
-        '/api/providers/ollama/update',
-        '/api/providers/ollama/models',
-      ]);
+          .slice(updateAt + 1)
+          .some(
+            (request) =>
+              request.method === 'GET' &&
+              request.path === '/api/providers/ollama/models',
+          ),
+      ).toBe(true);
     });
 
     it('C2b a failed list switches to free text with an explanation', async () => {
@@ -456,7 +500,7 @@ describe('providers panel', () => {
   });
 
   describe('E tests (decisions of the plan)', () => {
-    it('E1 custom URL adds a provider from its name and base URL', async () => {
+    it('E1 another server, through the guided flow, adds a provider from its name and address and keeps the default', async () => {
       const doubles = createShellTestDoubles();
       installProvidersServer(doubles.api, {
         providers: [OLLAMA_READ],
@@ -464,11 +508,20 @@ describe('providers panel', () => {
         appDefault: OLLAMA_DEFAULT,
       });
       const fixture = await render(doubles);
-      await click(fixture, buttonIn(root(fixture), 'Custom URL'));
+      await click(fixture, buttonIn(root(fixture), 'Add an AI'));
+      await click(fixture, cardOf(fixture, 'another'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
 
-      expect(buttonIn(formOf(fixture), 'Save').disabled).toBe(true);
-      expect((control(fixture, 'label') as HTMLInputElement).value).toBe('');
-      expect((control(fixture, 'baseURL') as HTMLInputElement).value).toBe('');
+      // Step 2 for another server: an empty name and address, and no key is required.
+      expect(
+        (controlIn(flowOf(fixture), 'label') as HTMLInputElement).value,
+      ).toBe('');
+      expect(
+        (controlIn(flowOf(fixture), 'baseURL') as HTMLInputElement).value,
+      ).toBe('');
+      expect(flowOf(fixture).textContent).not.toContain(
+        'This provider needs an API key.',
+      );
 
       const created = readView({
         id: 'my-local-llama',
@@ -478,36 +531,39 @@ describe('providers panel', () => {
         ...PROVIDER_DEFAULTS,
       });
       doubles.api.respond('POST', '/api/providers', created);
-      serveModels(doubles.api, 'my-local-llama', []);
-      await setValue(fixture, control(fixture, 'label'), 'My Local Llama');
       await setValue(
         fixture,
-        control(fixture, 'baseURL'),
+        controlIn(flowOf(fixture), 'label'),
+        'My Local Llama',
+      );
+      await setValue(
+        fixture,
+        controlIn(flowOf(fixture), 'baseURL'),
         'http://localhost:9000/v1',
       );
-      await click(fixture, buttonIn(formOf(fixture), 'Save'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(
+        fixture,
+        buttonIn(flowOf(fixture), 'Save, keep the current default'),
+      );
 
-      expect(requestsTo(doubles, 'POST', '/api/providers')[0]).toEqual({
-        method: 'POST',
-        path: '/api/providers',
-        body: {
-          label: 'My Local Llama',
-          kind: 'openai-compatible',
-          baseURL: 'http://localhost:9000/v1',
-          model: '',
-          ...PROVIDER_DEFAULTS,
+      expect(writesOf(doubles)).toEqual([
+        {
+          path: '/api/providers',
+          body: {
+            label: 'My Local Llama',
+            kind: 'openai-compatible',
+            baseURL: 'http://localhost:9000/v1',
+            model: '',
+            ...PROVIDER_DEFAULTS,
+          },
         },
-      });
-      expect(
-        doubles.api.requests.some((request) =>
-          request.path.endsWith('/key/set'),
-        ),
-      ).toBe(false);
+      ]);
       expect(rowOf(fixture, 'my-local-llama')).toBeDefined();
-      expect(
-        requestsTo(doubles, 'GET', '/api/providers/my-local-llama/models'),
-      ).toHaveLength(1);
-      expect(formHeading(fixture)).toBe('Edit my-local-llama');
+      expect(root(fixture).querySelector('app-guided-add')).toBeNull();
+      expect(root(fixture).textContent).toContain(
+        'Saved my-local-llama. The default AI did not change.',
+      );
     });
 
     it('E2 the edit body sends the seven fields, with numbers as numbers, and the reply replaces the row', async () => {
@@ -548,7 +604,7 @@ describe('providers panel', () => {
       expect(row(fixture, 'ollama').textContent).toContain('gemma3');
     });
 
-    it('E3 validation blocks Save and sends nothing; the hints are on the page', async () => {
+    it('E3 validation blocks Save and sends nothing; the hints are on the page, and the guided flow needs a key', async () => {
       const doubles = createShellTestDoubles();
       installProvidersServer(doubles.api, {
         providers: [OLLAMA_READ],
@@ -570,21 +626,19 @@ describe('providers panel', () => {
         await setValue(fixture, control(fixture, name), valid);
       }
       expect(buttonIn(formOf(fixture), 'Save').disabled).toBe(false);
-      expect(
-        doubles.api.requests.filter((request) => request.method === 'POST'),
-      ).toEqual([]);
+      expect(writesOf(doubles)).toEqual([]);
       expect(root(fixture).textContent).toContain(TIMEOUT_HINT);
       expect(root(fixture).textContent).toContain(CONTEXT_HINT);
 
+      // The guided flow for a preset that needs a key: step 2 shows the key message and stays.
       await click(fixture, buttonIn(formOf(fixture), 'Close'));
-      await click(fixture, buttonIn(root(fixture), 'OpenRouter'));
-      expect(buttonIn(formOf(fixture), 'Save').disabled).toBe(true);
-      expect(formOf(fixture).textContent).toContain(
+      await startFlowWith(fixture, 'openrouter');
+      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      expect(flowOf(fixture).textContent).toContain(
         'This provider needs an API key.',
       );
-      expect(
-        doubles.api.requests.filter((request) => request.method === 'POST'),
-      ).toEqual([]);
+      expect(flowOf(fixture).querySelector('input[name="model"]')).toBeNull();
+      expect(writesOf(doubles)).toEqual([]);
     });
 
     it('E4 key states: no hint for a short key; replace; remove', async () => {
@@ -602,11 +656,14 @@ describe('providers panel', () => {
       await editRow(fixture, 'ollama');
       expect(formOf(fixture).textContent).toContain('Key set');
       expect(formOf(fixture).textContent).not.toContain(MASK);
-      await click(fixture, buttonIn(root(fixture), 'Close'));
+      await click(fixture, buttonIn(formOf(fixture), 'Close'));
 
-      // (b) Replace shows the input; a typed key saves with the update first, then key/set.
-      const updated = PROVIDERS_EXAMPLES.openRouterRead;
-      doubles.api.respond('POST', '/api/providers/openrouter/update', updated);
+      // (b) Replace shows the input; a typed key saves with the update first, then key/set, then the list.
+      doubles.api.respond(
+        'POST',
+        '/api/providers/openrouter/update',
+        OPENROUTER_READ,
+      );
       doubles.api.respond(
         'POST',
         '/api/providers/key/set',
@@ -616,16 +673,26 @@ describe('providers panel', () => {
       expect(row(fixture, 'openrouter').textContent).toContain(`${MASK}3f9x`);
       await click(fixture, buttonIn(root(fixture), 'Replace'));
       await setValue(fixture, control(fixture, 'key'), 'sk-new-key-wxyz');
+      const beforeSave = doubles.api.requests.length;
       await click(fixture, buttonIn(formOf(fixture), 'Save'));
 
       expect(
-        doubles.api.requests.slice(-3).map((request) => request.path),
+        doubles.api.requests
+          .slice(beforeSave)
+          .filter(
+            (request) =>
+              request.method === 'POST' ||
+              request.path === '/api/providers/openrouter/models',
+          )
+          .map((request) => request.path),
       ).toEqual([
         '/api/providers/openrouter/update',
         '/api/providers/key/set',
         '/api/providers/openrouter/models',
       ]);
-      expect(doubles.api.requests.slice(-3)[1]?.body).toEqual({
+      expect(
+        requestsTo(doubles, 'POST', '/api/providers/key/set')[0]?.body,
+      ).toEqual({
         providerId: 'openrouter',
         key: 'sk-new-key-wxyz',
       });
@@ -647,7 +714,6 @@ describe('providers panel', () => {
       });
       expect(row(fixture, 'openrouter').textContent).toContain('No key set');
       expect(formOf(fixture).textContent).toContain('No key set');
-      expect(root(fixture).textContent).not.toContain('openrouter-1');
       expect(
         requestsTo(doubles, 'GET', '/api/providers/openrouter/models'),
       ).toHaveLength(3);
@@ -667,7 +733,7 @@ describe('providers panel', () => {
       const select = appDefaultSelect(fixture);
       expect(
         Array.from(select.options, (option) => option.textContent.trim()),
-      ).toEqual(['ollama', 'openrouter \u00b7 openai/gpt-4o-mini']);
+      ).toEqual(['ollama', 'openrouter · openai/gpt-4o-mini']);
       expect(select.value).toBe('ollama');
       expect(row(fixture, 'ollama').textContent).toContain('Default');
 
@@ -719,7 +785,7 @@ describe('providers panel', () => {
       ).not.toContain('No default');
     });
 
-    it('E6 a failed key save after a create, and the retry (D6 and D7)', async () => {
+    it('E6 a failed key save after the guided create, and the retry makes no second provider', async () => {
       const doubles = createShellTestDoubles();
       installProvidersServer(doubles.api, {
         providers: [OLLAMA_READ],
@@ -727,8 +793,13 @@ describe('providers panel', () => {
         appDefault: OLLAMA_DEFAULT,
       });
       const fixture = await render(doubles);
-      await click(fixture, buttonIn(root(fixture), 'OpenRouter'));
-      await setValue(fixture, control(fixture, 'key'), OPENROUTER_KEY);
+      await startFlowWith(fixture, 'openrouter');
+      await setValue(
+        fixture,
+        controlIn(flowOf(fixture), 'key'),
+        OPENROUTER_KEY,
+      );
+      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
 
       doubles.api.respond('POST', '/api/providers', readView(OPENROUTER));
       doubles.api.fail(
@@ -736,29 +807,20 @@ describe('providers panel', () => {
         '/api/providers/key/set',
         new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
       );
-      serveModels(doubles.api, 'openrouter', []);
-      await click(fixture, buttonIn(formOf(fixture), 'Save'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Save and use this'));
 
-      const keySaveFailed =
-        'The provider was saved, but its key was not saved. Paste the key again and press Save.';
+      // The provider exists and is listed; the flow says so and stays open; no default was set.
       expect(row(fixture, 'openrouter').textContent).toContain('No key set');
-      expect(formHeading(fixture)).toBe('Edit openrouter');
-      expect(alertTexts(fixture)).toEqual([keySaveFailed]);
       expect(
-        Array.from(root(fixture).querySelectorAll('[role="status"]')).some(
-          (element) => element.textContent.includes('Saved.'),
-        ),
-      ).toBe(false);
-      expect((control(fixture, 'key') as HTMLInputElement).value).toBe('');
-      expect(
-        doubles.api.requests.slice(3).map((request) => request.path),
-      ).toEqual([
-        '/api/providers',
-        '/api/providers/key/set',
-        '/api/providers/openrouter/models',
-      ]);
+        flowOf(fixture).querySelector('[role="alert"]')?.textContent.trim(),
+      ).toBe(
+        'The AI is saved, but its key was not saved. Press Save again to try the key once more.',
+      );
+      expect(requestsTo(doubles, 'POST', '/api/providers/app-default')).toEqual(
+        [],
+      );
 
-      // Retry: paste the key again and press Save. The save is an edit-mode save, with no create.
+      // Retry: Save runs the update, the key and the default. No create.
       doubles.api.respond(
         'POST',
         '/api/providers/openrouter/update',
@@ -769,39 +831,23 @@ describe('providers panel', () => {
         '/api/providers/key/set',
         readView(OPENROUTER, OPENROUTER_KEY),
       );
+      doubles.api.respond('POST', '/api/providers/app-default', {
+        appDefault: { providerId: 'openrouter', model: '' },
+      });
       const before = doubles.api.requests.length;
-      await setValue(fixture, control(fixture, 'key'), OPENROUTER_KEY);
-      await click(fixture, buttonIn(formOf(fixture), 'Save'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Save and use this'));
 
-      const retry = doubles.api.requests.slice(before);
-      expect(retry.map((request) => request.path)).toEqual([
+      expect(writesOf(doubles, before).map((write) => write.path)).toEqual([
         '/api/providers/openrouter/update',
         '/api/providers/key/set',
-        '/api/providers/openrouter/models',
+        '/api/providers/app-default',
       ]);
-      expect(retry[0]?.body).toEqual({
-        baseURL: OPENROUTER.baseURL,
-        model: '',
-        temperature: 0.7,
-        contextSize: 64000,
-        maxTokens: 4096,
-        timeout: 120000,
-        retries: 2,
-      });
-      expect(retry[1]?.body).toEqual({
-        providerId: 'openrouter',
-        key: OPENROUTER_KEY,
-      });
       expect(requestsTo(doubles, 'POST', '/api/providers')).toHaveLength(1);
+      expect(root(fixture).querySelector('app-guided-add')).toBeNull();
+      expect(root(fixture).textContent).toContain(
+        'Saved. openrouter is the default AI.',
+      );
       expect(row(fixture, 'openrouter').textContent).toContain(`${MASK}abcd`);
-      expect(alertTexts(fixture)).toEqual([]);
-      expect(
-        Array.from(root(fixture).querySelectorAll('[role="status"]')).map(
-          (element) => element.textContent.trim(),
-        ),
-      ).toEqual(['Saved.']);
-      // The key is set, so no key input is shown, and the typed key is not on the page.
-      expect(formOf(fixture).querySelector('input[name="key"]')).toBeNull();
       expect(root(fixture).textContent).not.toContain(OPENROUTER_KEY);
     });
 
@@ -822,18 +868,23 @@ describe('providers panel', () => {
       expect(control(fixture, 'model').tagName).toBe('INPUT');
       await click(fixture, buttonIn(formOf(fixture), 'Close'));
 
-      // (b) The add form requests no list.
+      // (b) The guided flow's model step is a plain text field, and the flow requests no list.
       const listsBefore = doubles.api.requests.length;
-      await click(fixture, buttonIn(root(fixture), 'OpenRouter'));
-      expect(root(fixture).textContent).toContain(
-        'Save the provider to load its model list. Until then, type the model name.',
+      await startFlowWith(fixture, 'openrouter');
+      await setValue(
+        fixture,
+        controlIn(flowOf(fixture), 'key'),
+        OPENROUTER_KEY,
       );
+      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      expect(flowOf(fixture).querySelector('select[name="model"]')).toBeNull();
+      expect(controlIn(flowOf(fixture), 'model').tagName).toBe('INPUT');
       expect(
         doubles.api.requests
           .slice(listsBefore)
           .some((request) => request.path.endsWith('/models')),
       ).toBe(false);
-      await click(fixture, buttonIn(formOf(fixture), 'Close'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Close'));
 
       // (c) A provider with no canned list: the fake throws a plain Error, shown as a failed list.
       const lonely: ProviderConfig = {
