@@ -1,0 +1,41 @@
+{
+  "steps": [
+    {
+      "match": {
+        "endpoint": "chat",
+        "lastMessageContent": "Task: extract claims."
+      },
+      "reply": {
+        "kind": "stream",
+        "deltas": ["{\"claims\":[]}"]
+      }
+    },
+    {
+      "match": {
+        "endpoint": "chat",
+        "lastMessageContent": "Write the first chapter of"
+      },
+      "reply": {
+        "kind": "toolCalls",
+        "calls": [
+          {
+            "name": "write_file",
+            "argumentChunks": [
+              "{\"path\":\"drafts/chapter-one.md\",\"content\":\"# Chapter one\\n\\nThe lamp was lit at dusk, and the keeper climbed the stairs to trim the wick.\\n\"}"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "match": {
+        "endpoint": "chat",
+        "lastMessageRole": "tool"
+      },
+      "reply": {
+        "kind": "stream",
+        "deltas": ["I wrote the first chapter. You can accept it in Review."]
+      }
+    }
+  ]
+}
