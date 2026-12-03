@@ -13,6 +13,8 @@ import {
   toObservable,
   toSignal,
 } from '@angular/core/rxjs-interop';
+import { DatePipe } from '@angular/common';
+import { MatButton } from '@angular/material/button';
 import { ActivatedRoute } from '@angular/router';
 import type {
   PendingChange,
@@ -33,6 +35,7 @@ import {
   API_CLIENT,
   ApiError,
   DiffView,
+  PROJECT_CONTROL_STYLES,
   SSE_CLIENT,
 } from '../../shell';
 import {
@@ -48,10 +51,15 @@ import {
   pendingListPath,
 } from './review-contract';
 
-/** One origin group of the list: an agent run, or one output node of a recipe run. */
+/**
+ * One origin group of the list: an agent run, or one output node of a recipe run. `at` is the earliest proposal of the
+ * group; `source` names the run (and the node), as secondary text under the heading.
+ */
 interface Group {
   readonly key: string;
-  readonly heading: string;
+  readonly title: string;
+  readonly source: string;
+  readonly at: string;
   readonly changes: readonly PendingChange[];
 }
 
@@ -87,17 +95,26 @@ function outcomeOf<T>(
   );
 }
 
-/** The origin group key and heading of one change (agent run, or recipe run and output node). */
-function groupOf(change: PendingChange): { key: string; heading: string } {
+/**
+ * The origin group key, title and source of one change: the assistant's run, or a story map run and its output node.
+ * The title is readable; the run id stays in the source line, so it can be copied.
+ */
+function groupOf(change: PendingChange): {
+  key: string;
+  title: string;
+  source: string;
+} {
   const origin = change.origin;
   return origin.kind === 'agent-run'
     ? {
         key: `agent-run:${origin.runId}`,
-        heading: `Agent run ${origin.runId}`,
+        title: 'Assistant suggestions',
+        source: `Run ${origin.runId}`,
       }
     : {
         key: `recipe-run:${origin.runId}:${origin.nodeId}`,
-        heading: `Recipe run ${origin.runId}, output ${origin.nodeId}`,
+        title: 'Story map suggestions',
+        source: `Run ${origin.runId}, output ${origin.nodeId}`,
       };
 }
 
@@ -118,73 +135,75 @@ function stringsOf(value: unknown): string[] {
  * the edited text is sent as `content` on accept. Live events keep the list current.
  */
 @Component({
-  imports: [DiffView],
+  imports: [DiffView, DatePipe, MatButton],
   selector: 'app-review-page',
-  styles: `
-    :host {
-      display: block;
-      padding: 16px;
-      overflow-wrap: anywhere;
-    }
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      :host {
+        display: block;
+        padding: 16px;
+        overflow-wrap: anywhere;
+      }
 
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
 
-    li {
-      padding: 12px 0;
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-    }
+      li {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
+      }
 
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
 
-    .badge {
-      padding: 2px 8px;
-      border-radius: 8px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
-    }
+      .badge {
+        padding: 2px 8px;
+        border-radius: 8px;
+        background: var(--mat-sys-error-container);
+        color: var(--mat-sys-on-error-container);
+      }
 
-    .provenance,
-    .grounding {
-      margin: 4px 0;
-      color: var(--mat-sys-on-surface-variant);
-    }
+      .provenance,
+      .grounding {
+        margin: 4px 0;
+        color: var(--mat-sys-on-surface-variant);
+      }
 
-    button {
-      min-height: 48px;
-      min-width: 48px;
-      padding: 0 16px;
-      font: inherit;
-    }
+      .panel {
+        display: grid;
+        gap: 12px;
+        margin-top: 12px;
+      }
 
-    .panel {
-      display: grid;
-      gap: 12px;
-      margin-top: 12px;
-    }
+      .actions {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 0;
+        background: var(--mat-sys-surface);
+      }
 
-    .actions {
-      position: sticky;
-      bottom: 0;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 8px 0;
-      background: var(--mat-sys-surface);
-    }
+      .alert {
+        color: var(--mat-sys-error);
+      }
 
-    .alert {
-      color: var(--mat-sys-error);
-    }
-  `,
+      .source {
+        margin: 0 0 8px;
+        color: var(--mat-sys-on-surface-variant);
+        overflow-wrap: anywhere;
+      }
+    `,
+  ],
   template: `
     <h2>Review</h2>
     @if (listFailure(); as message) {
@@ -195,7 +214,15 @@ function stringsOf(value: unknown): string[] {
     } @else {
       @for (group of groups(); track group.key) {
         <section>
-          <h3>{{ group.heading }}</h3>
+          <h3>
+            {{ group.title }}
+            <time [attr.datetime]="group.at">{{
+              group.at | date: 'mediumDate'
+            }}</time>
+          </h3>
+          <p class="source">
+            <small>{{ group.source }}</small>
+          </p>
           <ul>
             @for (change of group.changes; track change.id) {
               <li>
@@ -206,6 +233,7 @@ function stringsOf(value: unknown): string[] {
                   }
                   <button
                     type="button"
+                    matButton="outlined"
                     [attr.aria-expanded]="isOpen(change.id)"
                     (click)="toggle(change.id)"
                   >
@@ -263,6 +291,7 @@ function stringsOf(value: unknown): string[] {
                         <p>{{ acceptAnywayText }}</p>
                         <button
                           type="button"
+                          matButton="outlined"
                           #cancelButton
                           (click)="cancelAcceptAnyway()"
                         >
@@ -270,6 +299,7 @@ function stringsOf(value: unknown): string[] {
                         </button>
                         <button
                           type="button"
+                          matButton="filled"
                           [disabled]="isBusy(change.id)"
                           (click)="
                             send(change, 'accept-anyway', editBody(change.id))
@@ -282,6 +312,7 @@ function stringsOf(value: unknown): string[] {
                     <div class="actions">
                       <button
                         type="button"
+                        matButton="filled"
                         [disabled]="isBusy(change.id)"
                         (click)="send(change, 'accept', editBody(change.id))"
                       >
@@ -289,6 +320,7 @@ function stringsOf(value: unknown): string[] {
                       </button>
                       <button
                         type="button"
+                        matButton="outlined"
                         [disabled]="isBusy(change.id)"
                         (click)="send(change, 'reject', undefined)"
                       >
@@ -297,6 +329,7 @@ function stringsOf(value: unknown): string[] {
                       @if (change.conflict !== null) {
                         <button
                           type="button"
+                          matButton="outlined"
                           [disabled]="isBusy(change.id)"
                           (click)="send(change, 'refresh', undefined)"
                         >
@@ -304,6 +337,7 @@ function stringsOf(value: unknown): string[] {
                         </button>
                         <button
                           type="button"
+                          matButton="outlined"
                           [disabled]="isBusy(change.id)"
                           (click)="askAcceptAnyway(change.id)"
                         >
@@ -375,11 +409,19 @@ export class ReviewPage {
   protected readonly groups = computed<Group[]>(() => {
     const groups = new Map<
       string,
-      { heading: string; changes: PendingChange[] }
+      { title: string; source: string; at: string; changes: PendingChange[] }
     >();
     for (const change of this.changes()) {
-      const { key, heading } = groupOf(change);
-      const group = groups.get(key) ?? { heading, changes: [] };
+      const { key, title, source } = groupOf(change);
+      const group = groups.get(key) ?? {
+        title,
+        source,
+        at: change.createdAt,
+        changes: [],
+      };
+      if (Date.parse(change.createdAt) < Date.parse(group.at)) {
+        group.at = change.createdAt;
+      }
       group.changes.push(change);
       groups.set(key, group);
     }

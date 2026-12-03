@@ -209,14 +209,36 @@ describe('ReviewPage', () => {
 
     const harness = await render(doubles, '/projects/p1/review');
 
-    const headings = Array.from(root(harness).querySelectorAll('h3')).map(
-      (heading) => heading.textContent?.trim(),
-    );
-    expect(headings).toEqual([
-      'Agent run r1',
-      'Recipe run r2, output n1',
-      'Recipe run r2, output n2',
+    // Each group reads as a title and a local date; the run stays in the secondary line, so it can be copied.
+    const titles = Array.from(
+      root(harness).querySelectorAll('section > h3'),
+    ).map((heading) => heading.firstChild?.textContent?.trim());
+    expect(titles).toEqual([
+      'Assistant suggestions',
+      'Story map suggestions',
+      'Story map suggestions',
     ]);
+    const sources = Array.from(
+      root(harness).querySelectorAll('section .source small'),
+    ).map((source) => source.textContent?.trim());
+    expect(sources).toEqual([
+      'Run r1',
+      'Run r2, output n1',
+      'Run r2, output n2',
+    ]);
+    const dates = Array.from(
+      root(harness).querySelectorAll('section > h3 time'),
+    );
+    expect(dates.map((time) => time.getAttribute('datetime'))).toEqual([
+      CREATED,
+      CREATED,
+      CREATED,
+    ]);
+    expect(
+      dates.every((time) =>
+        /Nov 14, 2026|Nov 13, 2026|Nov 15, 2026/.test(time.textContent ?? ''),
+      ),
+    ).toBe(true);
     const groups = Array.from(root(harness).querySelectorAll('section')).map(
       (section) =>
         Array.from(section.querySelectorAll('code')).map((code) =>
