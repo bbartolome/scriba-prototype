@@ -137,7 +137,7 @@ describe('providers panel in a host page', () => {
     ].find((radio) => radio.value === 'another');
     if (!card) throw new Error('No another-server card.');
     await click(fixture, card);
-    await click(fixture, buttonIn(scope, 'Next'));
+    await click(fixture, buttonIn(scope, 'Next step'));
     stillOnHost();
     const name = scope.querySelector<HTMLInputElement>('[name="label"]');
     const baseURL = scope.querySelector<HTMLInputElement>('[name="baseURL"]');
@@ -146,7 +146,7 @@ describe('providers panel in a host page', () => {
     stillOnHost();
     await setValue(fixture, baseURL, 'http://localhost:9000/v1');
     stillOnHost();
-    await click(fixture, buttonIn(scope, 'Next'));
+    await click(fixture, buttonIn(scope, 'Next step'));
     await click(fixture, buttonIn(scope, 'Save, keep the current default'));
     stillOnHost();
     expect(rowIds(scope)).toEqual(['ollama', 'my-local-llama']);

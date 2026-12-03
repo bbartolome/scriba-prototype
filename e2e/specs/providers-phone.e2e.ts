@@ -118,6 +118,16 @@ test('the providers page fits 390 by 844, the AI models item opens it, and the a
   await expectReachable(page.getByRole('radio', { name: /^Another server/ }));
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(row).toBeVisible();
+  // Close returns focus to the add entry, which the flow had replaced (SHL-27 decisions: focus).
+  await expect(
+    page.getByRole('button', { name: 'Add an AI', exact: true }).first(),
+  ).toBeFocused();
+
+  // The page keeps its margin: the title starts at least 16 px in from the screen edge.
+  const title = await page
+    .getByRole('heading', { name: 'AI models', exact: true })
+    .boundingBox();
+  expect(title?.x ?? 0).toBeGreaterThanOrEqual(16);
 
   // The page does not scroll sideways, and no page error was raised.
   const documentFits = await page.evaluate(

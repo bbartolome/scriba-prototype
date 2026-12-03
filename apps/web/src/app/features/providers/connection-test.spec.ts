@@ -333,8 +333,8 @@ describe('connection test', () => {
     // once as guidance, because no model list exists before the save (the flow's own model step).
     await click(fixture, buttonIn(root(fixture), 'Add an AI'));
     await click(fixture, cardOf(fixture, 'ollama'));
-    await click(fixture, buttonIn(flowOf(fixture), 'Next'));
-    await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+    await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
+    await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
     text = flowOf(fixture).textContent;
     expect(occurrences(text, CONTEXT_SENTENCE)).toBe(1);
     expect(occurrences(text, PULL_NOTE)).toBe(1);
@@ -373,7 +373,7 @@ describe('connection test', () => {
     // (b) Add from the OpenRouter card of the guided flow: step 2 tests the draft, with the same key.
     await click(fixture, buttonIn(root(fixture), 'Add an AI'));
     await click(fixture, cardOf(fixture, 'openrouter'));
-    await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+    await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
     await setValue(fixture, flowControl(fixture, 'key'), KEY);
     await click(fixture, buttonIn(flowOf(fixture), 'Test connection'));
     expect(testRequests(doubles).slice(1)).toEqual([

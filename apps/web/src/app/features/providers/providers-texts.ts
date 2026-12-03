@@ -46,6 +46,8 @@ export const TEXTS = {
   keyLabel: 'API key',
   keyHint:
     'From your account at the AI service. Scriba keeps it in a private file on the server and shows only its last four characters.',
+  keyHintOptional:
+    'Only if this server asks for one. Scriba keeps it in a private file on the server and shows only its last four characters.',
   keyRequired: 'This provider needs an API key.',
   keyNotSecure:
     'This page is not a secure connection, so a key typed here would travel unencrypted. Open Scriba over HTTPS before you type a key.',
@@ -69,8 +71,14 @@ export const TEXTS = {
   nameHint: 'Shown in your list. Use letters or digits.',
   nameInvalid: 'Enter a name with a letter or digit.',
   baseUrlLabel: 'Server address',
-  baseUrlHint:
-    'Where Scriba sends requests, for example http://localhost:11434/v1.',
+  // The server-address hint depends on the server: a local one may show a localhost example, an online
+  // one never does (SHL-27 decisions: the server-address hint).
+  baseUrlHintLocal:
+    'Where Scriba sends requests, for example http://localhost:11434/v1 for Ollama.',
+  baseUrlHintOnline:
+    'Where Scriba sends requests. It is filled in for this service. Change it only if the service tells you to.',
+  baseUrlHintOther:
+    'Where Scriba sends requests. Use the full address, including the path such as /v1, that the server gives you.',
   urlInvalid: 'Enter a full URL, for example http://localhost:9000/v1.',
   advancedHeading: 'Advanced settings (the defaults are fine)',
   temperatureLabel: 'Creativity (temperature)',
@@ -124,18 +132,32 @@ export const TEXTS = {
   statusChecking: 'Checking the AI...',
   statusConnected: 'The assistant is connected',
   statusConnectedDetail: (providerId: string, model: string): string =>
-    `Scriba reached ${providerId} and will use ${model}.`,
+    `Scriba reached ${providerId}, and its list includes ${model}.`,
+  // A keyed AI: the listing reached it, but a model list can be public, so the key is not proven.
+  statusReached: 'Scriba reached the AI',
+  statusReachedDetail: (providerId: string, model: string): string =>
+    `Scriba reached ${providerId}, and its list includes ${model}. The key was not tested, because a model list can be public. Open the AI in the list and press Test connection to send one test message.`,
+  // A model the explicit choice names is not in the list. Some services leave models out of their list.
+  statusUnconfirmed: 'Scriba could not confirm the model',
+  statusUnconfirmedDetail: (providerId: string, model: string): string =>
+    `Scriba reached ${providerId}, but its list does not include ${model}. Check the spelling. Ollama names may need a tag such as :latest. Some services leave models out of their list, so a chat may still work. Press Check again after you change it.`,
   statusNotConnected: 'The assistant is not connected yet',
   statusNoDefault:
     'No AI is set as the app default yet. Add one, or choose one in the list.',
+  // The provider's own message and hint come first; this is what the author does next.
+  statusNotConfiguredNext:
+    'Open the AI in the list, fix what it needs, then press Check again.',
   statusUnreachable:
     'Scriba cannot reach the AI. Check that it is running and that its server address is right. Then press Check again.',
   statusUnauthorized:
     'The AI refused its key. Replace the key in its entry in the list. Then press Check again.',
   statusModelNotFound:
     'The AI does not know its model. Choose another model for it in the list. Then press Check again.',
+  statusBadResponse:
+    'Scriba reached the address, but it did not answer like an AI service. Check the server address; it often ends in /v1. Then press Check again.',
   statusUnknown: 'Scriba could not check the assistant just now.',
   statusUnknownDetail: 'Nothing was changed. Press Check again.',
+  statusUnknownSlow: 'The check took too long. Press Check again.',
   checkAgain: 'Check again',
   // The guided add flow.
   stepWhere: '1. Where does your AI run?',
@@ -158,19 +180,21 @@ export const TEXTS = {
     'An online service with many models. Needs an account and an API key. It may bill for use.',
   choiceAnother:
     'Any other server that speaks the OpenAI-compatible API, at an address you give.',
-  next: 'Next',
-  back: 'Back',
+  // The flow's own buttons say "step", so they are not taken for the setup wizard's Next and Back.
+  next: 'Next step',
+  back: 'Previous step',
   presetsRetry: 'The presets could not be loaded. Try again.',
   saveAndUse: 'Save and use this',
   saveKeepDefault: 'Save, keep the current default',
   saving: 'Saving...',
+  // Each partial-failure message says what was saved, what is not, the next press, and the server's words.
   guidedNothingSaved: 'Nothing was saved.',
-  guidedNotUpdated:
-    'The AI is saved, but its settings were not updated. Press Save again.',
-  guidedKeyFailed:
-    'The AI is saved, but its key was not saved. Press Save again to try the key once more.',
-  guidedDefaultFailed:
-    'The AI is saved and its key is set, but it is not the default yet. Press Save again to make it the default.',
+  guidedNotUpdated: (detail: string): string =>
+    `The AI is saved, but its settings were not updated. Press Save again to retry. ${detail}`,
+  guidedKeyFailed: (detail: string): string =>
+    `The AI is saved, but its key was not saved. Press Save again to try the key once more. ${detail}`,
+  guidedDefaultFailed: (keyed: boolean, detail: string): string =>
+    `${keyed ? 'The AI is saved and its key is set' : 'The AI is saved'}, but it is not the default yet. Press Save again to make it the default. ${detail}`,
   guidedSavedDefault: (id: string): string => `Saved. ${id} is the default AI.`,
   guidedSavedKept: (id: string): string =>
     `Saved ${id}. The default AI did not change.`,

@@ -37,6 +37,7 @@ import {
 } from './provider-fields';
 import {
   contractUrl,
+  isLocalServer,
   isOllamaProvider,
   OLLAMA_CONTEXT_NOTE,
   OLLAMA_PULL_NOTE,
@@ -119,7 +120,7 @@ import {
           [formControl]="form.controls.baseURL"
           [errorStateMatcher]="urlMatcher"
         />
-        <mat-hint>{{ texts.baseUrlHint }}</mat-hint>
+        <mat-hint>{{ serverHint() }}</mat-hint>
         @if (problems().baseURL; as message) {
           <mat-error>{{ message }}</mat-error>
         }
@@ -143,6 +144,7 @@ import {
         [keySet]="keySet()"
         [keyHint]="keyHint()"
         [settled]="keySettled()"
+        [fieldHint]="keyFieldHint()"
         (remove)="removeKey()"
       />
       @if (alert(); as message) {
@@ -161,10 +163,11 @@ import {
         >
           {{ texts.save }}
         </button>
-        <button matButton type="button" [disabled]="testing()" (click)="test()">
+        <!-- Test is never disabled: a press during a test is ignored, and the focus stays on it. -->
+        <button matButton type="button" (click)="test()">
           {{ testing() ? texts.testing : texts.testConnection }}
         </button>
-        <button matButton type="button" (click)="close()">
+        <button matButton type="button" [disabled]="saving()" (click)="close()">
           {{ texts.close }}
         </button>
       </div>
@@ -176,6 +179,8 @@ export class ProviderForm implements OnInit {
   /** The saved provider this form edits. */
   readonly providerId = input.required<string>();
   readonly closed = output<void>();
+  /** A save started (true) or ended (false). The panel holds its other controls while it runs. */
+  readonly savingChange = output<boolean>();
 
   protected readonly store = inject(ProvidersStore);
   protected readonly texts = TEXTS;
@@ -191,6 +196,8 @@ export class ProviderForm implements OnInit {
   protected readonly keySettled = signal(0);
   /** A connection test is in flight: the test button waits (MPR-10 D3). */
   protected readonly testing = signal(false);
+  /** A save is in flight (the update, then the key). Close waits for it, and a second Save is ignored. */
+  protected readonly saving = signal(false);
   /** The last connection test's result. A new test clears it (MPR-10 D3). */
   protected readonly result = signal<ConnectionTestResult | undefined>(
     undefined,
@@ -269,6 +276,20 @@ export class ProviderForm implements OnInit {
     this.pullNoteShown() ? OLLAMA_PULL_NOTE : undefined,
   );
 
+  /** The server-address hint: a local server may show a localhost example; any other never does. */
+  protected readonly serverHint = computed(() =>
+    isLocalServer(this.values().baseURL)
+      ? TEXTS.baseUrlHintLocal
+      : TEXTS.baseUrlHintOther,
+  );
+
+  /** The key hint: a local server's key is optional, and any other service's key comes from its account. */
+  protected readonly keyFieldHint = computed(() =>
+    isLocalServer(this.values().baseURL)
+      ? TEXTS.keyHintOptional
+      : TEXTS.keyHint,
+  );
+
   protected readonly urlMatcher = {
     isErrorState: () => this.problems().baseURL !== undefined,
   };
@@ -302,20 +323,23 @@ export class ProviderForm implements OnInit {
     this.requestModels(this.providerId());
   }
 
-  /** Save: the update, then the key step if a key was typed (D6, D7). */
+  /** Save: the update, then the key step if a key was typed (D6, D7). A save in flight is not repeated. */
   protected save(): void {
     const fields = this.fields();
-    if (fields === undefined || !this.canSave()) {
+    if (this.saving() || fields === undefined || !this.canSave()) {
       return;
     }
     const key = this.form.controls.key.value;
     const id = this.providerId();
     this.alert.set(undefined);
     this.status.set(undefined);
+    this.setSaving(true);
     this.store.update(id, fields).subscribe({
       next: () => this.afterSave(id, key),
-      error: (error: unknown) =>
-        this.alert.set(failureMessage(error, TEXTS.genericFailure)),
+      error: (error: unknown) => {
+        this.setSaving(false);
+        this.alert.set(failureMessage(error, TEXTS.genericFailure));
+      },
     });
   }
 
@@ -334,6 +358,9 @@ export class ProviderForm implements OnInit {
    * reply is shown in the result view. A failed request goes to the alert field (D3).
    */
   protected test(): void {
+    if (this.testing()) {
+      return;
+    }
     const id = this.providerId();
     const key = this.form.controls.key.value;
     const body: ConnectionTestRequest =
@@ -353,8 +380,17 @@ export class ProviderForm implements OnInit {
     });
   }
 
+  /** Close is held while a save runs, so the key step is not left behind. */
   protected close(): void {
+    if (this.saving()) {
+      return;
+    }
     this.closed.emit();
+  }
+
+  private setSaving(value: boolean): void {
+    this.saving.set(value);
+    this.savingChange.emit(value);
   }
 
   private advancedOf(saved: {
@@ -389,6 +425,7 @@ export class ProviderForm implements OnInit {
 
   /** The key step has ended: clear the key, show `Saved.` if it went through, and read the list. */
   private finish(id: string, saved: boolean): void {
+    this.setSaving(false);
     this.form.controls.key.setValue('');
     this.keySettled.update((count) => count + 1);
     if (saved) {

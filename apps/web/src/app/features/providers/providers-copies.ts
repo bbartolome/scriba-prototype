@@ -401,6 +401,28 @@ export function isOllamaProvider(config: {
   );
 }
 
+/** The hosts a server on this computer answers on, as the presets and the installers name them. */
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'];
+
+/**
+ * Whether an address is a server on this computer: a local host name, or an Ollama or LM Studio port.
+ * The key and address hints depend on it (SHL-27 decisions: the server-address hint). An unparsable
+ * address is not local, so the hints do not claim a local server for it.
+ */
+export function isLocalServer(baseURL: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(baseURL);
+  } catch {
+    return false;
+  }
+  return (
+    LOCAL_HOSTS.includes(url.hostname) ||
+    url.port === '11434' ||
+    url.port === '1234'
+  );
+}
+
 /**
  * The context-length note under the context field (MPR-10 D6): the Ollama preset's first hint, then one
  * sentence with the number from the installer (PLT-17 D18).

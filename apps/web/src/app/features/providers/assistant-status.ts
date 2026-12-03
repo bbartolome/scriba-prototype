@@ -8,38 +8,87 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButton } from '@angular/material/button';
-import { catchError, map, Observable, of, Subject, switchMap } from 'rxjs';
+import type { EffectiveModel } from '@bbartolome/scriba-contracts/providers';
+import {
+  catchError,
+  map,
+  Observable,
+  of,
+  Subject,
+  switchMap,
+  timeout,
+  TimeoutError,
+} from 'rxjs';
 import { API_CLIENT, ApiError } from '../../shell';
 import { EFFECTIVE_MODEL_PATH, effectiveModelCopy } from './providers-copies';
 import { TEXTS } from './providers-texts';
 import { ProvidersStore } from './providers-store';
 
-/** The four codes that mean the assistant is not connected yet (the Shell's readiness codes). */
+/** The codes that mean the assistant is not connected yet (the Shell's readiness codes, and the bad response). */
 export type NotConnectedCode =
   | 'PROVIDER_NOT_CONFIGURED'
   | 'PROVIDER_UNREACHABLE'
   | 'PROVIDER_UNAUTHORIZED'
-  | 'PROVIDER_MODEL_NOT_FOUND';
+  | 'PROVIDER_MODEL_NOT_FOUND'
+  | 'PROVIDER_BAD_RESPONSE';
 
 const NOT_CONNECTED_CODES: readonly NotConnectedCode[] = [
   'PROVIDER_NOT_CONFIGURED',
   'PROVIDER_UNREACHABLE',
   'PROVIDER_UNAUTHORIZED',
   'PROVIDER_MODEL_NOT_FOUND',
+  'PROVIDER_BAD_RESPONSE',
 ];
 
-/** What the banner knows. `unknown` covers every failure that is not a setup answer. */
+/**
+ * The longest the client waits for one check. Past it the banner says the check could not finish, and
+ * Check again stays usable (SHL-27 decisions: the status banner).
+ */
+export const CHECK_LIMIT_MS = 15_000;
+
+/**
+ * What the banner knows. Each state claims only what a check proved (SHL-27 decisions):
+ * - `connected`: the provider was reached without a key, and its list includes the model.
+ * - `reached`: the provider was reached and its list includes the model, but the key was not tested
+ *   (a model list can be public).
+ * - `unconfirmed`: the provider was reached, but its list does not include the chosen model.
+ * - `not-connected`: a setup answer from the provider or the app.
+ * - `unknown`: every other result. Nothing is claimed.
+ */
 export type AssistantState =
   | { kind: 'checking' }
   | { kind: 'connected'; providerId: string; model: string }
-  | { kind: 'not-connected'; code: NotConnectedCode }
-  | { kind: 'unknown' };
+  | { kind: 'reached'; providerId: string; model: string }
+  | { kind: 'unconfirmed'; providerId: string; model: string }
+  | {
+      kind: 'not-connected';
+      code: NotConnectedCode;
+      /** No app default is set, so the banner says so and offers Add. */
+      noDefault: boolean;
+      /** The server's message, and its details.hint when it has one. */
+      message: string;
+      hint?: string;
+    }
+  | { kind: 'unknown'; slow: boolean };
+
+/** The banner's words for a state: a title, the detail under it, and a hint line when the server gave one. */
+export interface BannerText {
+  title: string;
+  detail?: string;
+  hint?: string;
+}
 
 /**
- * The state a failed check reports. Only the four codes mean "not connected"; a network failure, a
- * timeout, a rate limit or a bad response means the check could not tell (SHL-27 decisions).
+ * The state a failed check reports. Only the five codes mean "not connected"; a network failure, a
+ * timeout, a rate limit or any other answer means the check could not tell (SHL-27 decisions).
  */
-export function stateOfError(error: unknown): AssistantState {
+export function stateOfError(
+  error: unknown,
+  noDefault = false,
+): AssistantState {
+  if (error instanceof TimeoutError) {
+    return { kind: 'unknown', slow: true };
+  }
   if (
     error instanceof ApiError &&
     NOT_CONNECTED_CODES.some((code) => code === error.code)
@@ -47,16 +96,39 @@ export function stateOfError(error: unknown): AssistantState {
     return {
       kind: 'not-connected',
       code: error.code as NotConnectedCode,
+      noDefault,
+      message: error.message,
+      hint: hintOf(error.details),
     };
   }
-  return { kind: 'unknown' };
+  return { kind: 'unknown', slow: false };
 }
 
-/** The banner's words for a state: a title, and the detail or next action under it. */
-export function bannerText(state: AssistantState): {
-  title: string;
-  detail?: string;
-} {
+/** The `hint` of an error's details, when the server gave one. */
+function hintOf(details: unknown): string | undefined {
+  if (
+    typeof details === 'object' &&
+    details !== null &&
+    'hint' in details &&
+    typeof details.hint === 'string'
+  ) {
+    return details.hint;
+  }
+  return undefined;
+}
+
+/**
+ * Whether a model list includes the chosen model. Ollama lists a model with its tag (`name:latest`),
+ * and a name typed without a tag means `:latest`, so the two are compared without that tag.
+ */
+export function listsModel(models: readonly string[], model: string): boolean {
+  const bare = (name: string): string =>
+    name.endsWith(':latest') ? name.slice(0, -':latest'.length) : name;
+  return models.some((name) => bare(name) === bare(model));
+}
+
+/** The banner's words for a state. */
+export function bannerText(state: AssistantState): BannerText {
   switch (state.kind) {
     case 'checking':
       return { title: TEXTS.statusChecking };
@@ -65,29 +137,52 @@ export function bannerText(state: AssistantState): {
         title: TEXTS.statusConnected,
         detail: TEXTS.statusConnectedDetail(state.providerId, state.model),
       };
-    case 'not-connected':
+    case 'reached':
       return {
-        title: TEXTS.statusNotConnected,
-        detail: notConnectedDetail(state.code),
+        title: TEXTS.statusReached,
+        detail: TEXTS.statusReachedDetail(state.providerId, state.model),
       };
+    case 'unconfirmed':
+      return {
+        title: TEXTS.statusUnconfirmed,
+        detail: TEXTS.statusUnconfirmedDetail(state.providerId, state.model),
+      };
+    case 'not-connected':
+      return notConnectedText(state);
     case 'unknown':
       return {
         title: TEXTS.statusUnknown,
-        detail: TEXTS.statusUnknownDetail,
+        detail: state.slow
+          ? TEXTS.statusUnknownSlow
+          : TEXTS.statusUnknownDetail,
       };
   }
 }
 
-function notConnectedDetail(code: NotConnectedCode): string {
-  switch (code) {
+function notConnectedText(
+  state: Extract<AssistantState, { kind: 'not-connected' }>,
+): BannerText {
+  const title = TEXTS.statusNotConnected;
+  switch (state.code) {
     case 'PROVIDER_NOT_CONFIGURED':
-      return TEXTS.statusNoDefault;
+      // A missing default is said as a missing default. Any other not-configured answer (a fresh
+      // Ollama with no model listed, a key reference with no stored key) gives the server's own words.
+      if (state.noDefault) {
+        return { title, detail: TEXTS.statusNoDefault };
+      }
+      return {
+        title,
+        detail: `${state.message} ${TEXTS.statusNotConfiguredNext}`,
+        hint: state.hint,
+      };
     case 'PROVIDER_UNREACHABLE':
-      return TEXTS.statusUnreachable;
+      return { title, detail: TEXTS.statusUnreachable };
     case 'PROVIDER_UNAUTHORIZED':
-      return TEXTS.statusUnauthorized;
+      return { title, detail: TEXTS.statusUnauthorized };
     case 'PROVIDER_MODEL_NOT_FOUND':
-      return TEXTS.statusModelNotFound;
+      return { title, detail: TEXTS.statusModelNotFound };
+    case 'PROVIDER_BAD_RESPONSE':
+      return { title, detail: TEXTS.statusBadResponse };
   }
 }
 
@@ -95,8 +190,9 @@ function notConnectedDetail(code: NotConnectedCode): string {
  * The status banner at the top of the AI models panel (SHL-27 decisions: the status banner). A
  * check reads the effective model. A model the provider chose by listing (source auto) has reached
  * the provider already. An explicit model answers without a call, so the check also lists the
- * provider's models: a read that reaches the provider and bills nothing. "Connected" is claimed only
- * after one of those calls succeeded.
+ * provider's models and looks for the chosen one: a read that reaches the provider and bills nothing.
+ * "Connected" is claimed only for a keyless provider whose list includes the model; a keyed one is
+ * "reached", because a list can be public.
  */
 @Component({
   selector: 'app-assistant-status',
@@ -126,11 +222,15 @@ function notConnectedDetail(code: NotConnectedCode): string {
       border-left-color: var(--mat-sys-error);
     }
     .title,
-    .detail {
+    .detail,
+    .hint {
       margin: 0;
     }
     .title {
       font-weight: 600;
+    }
+    .hint {
+      color: var(--mat-sys-on-surface-variant);
     }
     .actions {
       display: flex;
@@ -151,6 +251,9 @@ function notConnectedDetail(code: NotConnectedCode): string {
         @if (view().detail; as detail) {
           <p class="detail">{{ detail }}</p>
         }
+        @if (view().hint; as hint) {
+          <p class="hint">{{ hint }}</p>
+        }
       </div>
       <div class="actions">
         @if (showAdd()) {
@@ -162,12 +265,8 @@ function notConnectedDetail(code: NotConnectedCode): string {
             {{ texts.addButton }}
           </button>
         }
-        <button
-          matButton
-          type="button"
-          [disabled]="state().kind === 'checking'"
-          (click)="check()"
-        >
+        <!-- Never disabled: a check can wait up to its limit, and Check again must stay usable and keep focus. -->
+        <button matButton type="button" (click)="check()">
           {{ texts.checkAgain }}
         </button>
       </div>
@@ -189,7 +288,8 @@ export class AssistantStatus {
     const current = this.state();
     return (
       current.kind === 'not-connected' &&
-      current.code === 'PROVIDER_NOT_CONFIGURED'
+      current.code === 'PROVIDER_NOT_CONFIGURED' &&
+      current.noDefault
     );
   });
 
@@ -208,7 +308,10 @@ export class AssistantStatus {
     this.check();
   }
 
-  /** Checks again. A check in flight is superseded, so only the newest answer counts. */
+  /**
+   * Checks again. A check in flight is superseded, so only the newest answer counts. The button stays
+   * operable while a check runs, so a press during one starts a new check.
+   */
   protected check(): void {
     this.state.set({ kind: 'checking' });
     this.trigger.next();
@@ -216,19 +319,50 @@ export class AssistantStatus {
 
   private readiness(): Observable<AssistantState> {
     return this.api.get(EFFECTIVE_MODEL_PATH, effectiveModelCopy).pipe(
-      switchMap((reply) =>
-        reply.source === 'auto'
-          ? of(reply)
-          : this.store
-              .listModels(reply.choice.providerId)
-              .pipe(map(() => reply)),
+      switchMap((reply) => this.listingOf(reply)),
+      map(({ reply, listed }) =>
+        this.stateOf(reply.choice.providerId, reply.choice.model, listed),
       ),
-      map((reply): AssistantState => ({
-        kind: 'connected',
-        providerId: reply.choice.providerId,
-        model: reply.choice.model,
-      })),
-      catchError((error: unknown) => of(stateOfError(error))),
+      timeout({ first: CHECK_LIMIT_MS }),
+      catchError((error: unknown) =>
+        of(stateOfError(error, this.store.appDefault() === null)),
+      ),
     );
+  }
+
+  /** Whether the chosen model is listed. An auto model came from the list, so it is listed by construction. */
+  private listingOf(
+    reply: EffectiveModel,
+  ): Observable<{ reply: EffectiveModel; listed: boolean }> {
+    if (reply.source === 'auto') {
+      return of({ reply, listed: true });
+    }
+    return this.store.listModels(reply.choice.providerId).pipe(
+      map((models) => ({
+        reply,
+        listed: listsModel(models, reply.choice.model),
+      })),
+    );
+  }
+
+  private stateOf(
+    providerId: string,
+    model: string,
+    listed: boolean,
+  ): AssistantState {
+    if (!listed) {
+      return { kind: 'unconfirmed', providerId, model };
+    }
+    return this.keyed(providerId)
+      ? { kind: 'reached', providerId, model }
+      : { kind: 'connected', providerId, model };
+  }
+
+  /** Whether the provider has a key, or might have one: until the providers are read, it is taken to have one. */
+  private keyed(providerId: string): boolean {
+    const provider = this.store
+      .providers()
+      ?.find((entry) => entry.id === providerId);
+    return provider?.keySet !== false;
   }
 }

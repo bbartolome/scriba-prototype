@@ -8,8 +8,8 @@ import {
   createShellTestDoubles,
   type ShellTestDoubles,
 } from '../../shell/testing/test-doubles';
-import { AssistantStatus } from './assistant-status';
-import { EFFECTIVE_MODEL_PATH } from './providers-copies';
+import { AssistantStatus, CHECK_LIMIT_MS } from './assistant-status';
+import { EFFECTIVE_MODEL_PATH, OLLAMA_PULL_NOTE } from './providers-copies';
 import { ProvidersStore } from './providers-store';
 import { installProvidersServer, readView } from './providers-test-server';
 import { TEXTS } from './providers-texts';
@@ -32,6 +32,7 @@ class StatusHost {
 }
 
 const OLLAMA_READ = PROVIDERS_EXAMPLES.ollamaRead;
+const OPENROUTER_READ = PROVIDERS_EXAMPLES.openRouterRead;
 const OLLAMA_NAMED = {
   ...readView(PROVIDERS_EXAMPLES.ollamaProvider),
   model: 'llama3.1',
@@ -195,6 +196,12 @@ describe('status banner', () => {
       'The provider does not know this model.',
       TEXTS.statusModelNotFound,
     ],
+    [
+      'PROVIDER_BAD_RESPONSE',
+      502,
+      'The model provider sent an unusable response.',
+      TEXTS.statusBadResponse,
+    ],
   ];
 
   it.each(SETUP_CODES)(
@@ -252,9 +259,11 @@ describe('status banner', () => {
       appDefault: { providerId: 'ollama', model: 'llama3.1' },
     });
     const answer = doubles.api.get.bind(doubles.api);
-    vi.spyOn(doubles.api, 'get').mockImplementation((path, schema, params) =>
-      path === EFFECTIVE_MODEL_PATH ? NEVER : answer(path, schema, params),
-    );
+    const reads = vi
+      .spyOn(doubles.api, 'get')
+      .mockImplementation((path, schema, params) =>
+        path === EFFECTIVE_MODEL_PATH ? NEVER : answer(path, schema, params),
+      );
     const fixture = await render(doubles);
 
     expect(titleOf(fixture)).toBe(TEXTS.statusChecking);
@@ -262,7 +271,12 @@ describe('status banner', () => {
     expect(bannerOf(fixture).getAttribute('aria-busy')).toBe('true');
     expect(hasClass(fixture, 'ok')).toBe(false);
     expect(hasClass(fixture, 'bad')).toBe(false);
-    expect(buttonIn(fixture, TEXTS.checkAgain)?.disabled).toBe(true);
+    // Check again stays operable during the check, so its focus is kept and a press starts a new check.
+    expect(buttonIn(fixture, TEXTS.checkAgain)?.disabled).toBe(false);
+    await press(fixture, TEXTS.checkAgain);
+    expect(
+      reads.mock.calls.filter(([path]) => path === EFFECTIVE_MODEL_PATH),
+    ).toHaveLength(2);
   });
 
   it('Check again reads the banner once more and shows the new answer', async () => {
@@ -309,5 +323,187 @@ describe('status banner', () => {
 
     expect(titleOf(fixture)).toBe(TEXTS.statusConnected);
     expect(readsOf(doubles, EFFECTIVE_MODEL_PATH)).toHaveLength(2);
+  });
+
+  it('a default that is set, with no model listed (a fresh Ollama), is not "no default": the server message and its hint show', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OLLAMA_READ],
+      presets: [],
+      appDefault: { providerId: 'ollama', model: '' },
+      models: { ollama: [] },
+    });
+    const fixture = await render(doubles);
+
+    expect(titleOf(fixture)).toBe(TEXTS.statusNotConnected);
+    expect(detailOf(fixture)).toBe(
+      `The provider lists no models. ${TEXTS.statusNotConfiguredNext}`,
+    );
+    expect(bannerOf(fixture).querySelector('.hint')?.textContent.trim()).toBe(
+      OLLAMA_PULL_NOTE,
+    );
+    expect(bannerOf(fixture).textContent).not.toContain(TEXTS.statusNoDefault);
+    expect(buttonIn(fixture, TEXTS.addButton)).toBeUndefined();
+  });
+
+  it('a key reference with no stored secret reads as not configured, with the server message and no hint', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OLLAMA_NAMED],
+      presets: [],
+      appDefault: { providerId: 'ollama', model: 'llama3.1' },
+    });
+    doubles.api.respond('GET', EFFECTIVE_MODEL_PATH, EFFECTIVE_NAMED);
+    doubles.api.fail(
+      'GET',
+      '/api/providers/ollama/models',
+      new ApiError(
+        409,
+        'PROVIDER_NOT_CONFIGURED',
+        'The model provider is not configured for a request.',
+      ),
+    );
+    const fixture = await render(doubles);
+
+    expect(titleOf(fixture)).toBe(TEXTS.statusNotConnected);
+    expect(detailOf(fixture)).toBe(
+      `The model provider is not configured for a request. ${TEXTS.statusNotConfiguredNext}`,
+    );
+    expect(bannerOf(fixture).querySelector('.hint')).toBeNull();
+    expect(buttonIn(fixture, TEXTS.addButton)).toBeUndefined();
+  });
+
+  it('an explicit model the list does not include is unconfirmed: neither connected nor not connected, and the words say why', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OLLAMA_NAMED],
+      presets: [],
+      appDefault: { providerId: 'ollama', model: 'llama3.1' },
+      models: { ollama: ['gemma3'] },
+    });
+    doubles.api.respond('GET', EFFECTIVE_MODEL_PATH, EFFECTIVE_NAMED);
+    const fixture = await render(doubles);
+
+    expect(titleOf(fixture)).toBe(TEXTS.statusUnconfirmed);
+    expect(detailOf(fixture)).toBe(
+      TEXTS.statusUnconfirmedDetail('ollama', 'llama3.1'),
+    );
+    expect(hasClass(fixture, 'ok')).toBe(false);
+    expect(hasClass(fixture, 'bad')).toBe(false);
+    expect(buttonIn(fixture, TEXTS.addButton)).toBeUndefined();
+  });
+
+  // Ollama lists a model with its tag, and a name typed without one means :latest.
+  it.each([
+    ['llama3.1', 'llama3.1:latest'],
+    ['llama3.1:latest', 'llama3.1'],
+  ])(
+    'the chosen model %s matches the listed %s: the :latest tag is the same model',
+    async (chosen, listed) => {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [OLLAMA_NAMED],
+        presets: [],
+        appDefault: { providerId: 'ollama', model: chosen },
+        models: { ollama: [listed] },
+      });
+      doubles.api.respond('GET', EFFECTIVE_MODEL_PATH, {
+        ...EFFECTIVE_NAMED,
+        choice: { providerId: 'ollama', model: chosen },
+      });
+      const fixture = await render(doubles);
+
+      expect(titleOf(fixture)).toBe(TEXTS.statusConnected);
+    },
+  );
+
+  it('a keyed provider that the list reaches is "reached": the key was not tested, and no connected claim is made', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OPENROUTER_READ],
+      presets: [],
+      appDefault: { providerId: 'openrouter', model: 'some/model' },
+      models: { openrouter: ['some/model'] },
+    });
+    doubles.api.respond('GET', EFFECTIVE_MODEL_PATH, {
+      choice: { providerId: 'openrouter', model: 'some/model' },
+      source: 'app',
+      contextSize: OPENROUTER_READ.contextSize,
+    });
+    const fixture = await render(doubles);
+
+    expect(titleOf(fixture)).toBe(TEXTS.statusReached);
+    expect(detailOf(fixture)).toBe(
+      TEXTS.statusReachedDetail('openrouter', 'some/model'),
+    );
+    expect(hasClass(fixture, 'ok')).toBe(false);
+    expect(bannerOf(fixture).textContent).not.toContain(TEXTS.statusConnected);
+  });
+
+  it('a keyed provider whose model came from its list (auto) is "reached" too', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OPENROUTER_READ],
+      presets: [],
+      appDefault: { providerId: 'openrouter', model: '' },
+      models: { openrouter: ['some/model'] },
+    });
+    doubles.api.respond('GET', EFFECTIVE_MODEL_PATH, {
+      choice: { providerId: 'openrouter', model: 'some/model' },
+      source: 'auto',
+      contextSize: OPENROUTER_READ.contextSize,
+    });
+    const fixture = await render(doubles);
+
+    expect(titleOf(fixture)).toBe(TEXTS.statusReached);
+  });
+
+  it('a check that runs past its limit says it could not finish, and Check again stays usable', async () => {
+    vi.useFakeTimers();
+    try {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [OLLAMA_NAMED],
+        presets: [],
+        appDefault: { providerId: 'ollama', model: 'llama3.1' },
+      });
+      const answer = doubles.api.get.bind(doubles.api);
+      vi.spyOn(doubles.api, 'get').mockImplementation((path, schema, params) =>
+        path === EFFECTIVE_MODEL_PATH ? NEVER : answer(path, schema, params),
+      );
+      await TestBed.configureTestingModule({
+        imports: [StatusHost],
+        providers: [...doubles.providers, ProvidersStore],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(StatusHost);
+      fixture.detectChanges();
+      expect(titleOf(fixture)).toBe(TEXTS.statusChecking);
+
+      vi.advanceTimersByTime(CHECK_LIMIT_MS);
+      fixture.detectChanges();
+
+      expect(titleOf(fixture)).toBe(TEXTS.statusUnknown);
+      expect(detailOf(fixture)).toBe(TEXTS.statusUnknownSlow);
+      expect(buttonIn(fixture, TEXTS.checkAgain)?.disabled).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Check again keeps the focus on itself through a check, so the focus is not lost to the page', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OLLAMA_NAMED],
+      presets: [],
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    const again = buttonIn(fixture, TEXTS.checkAgain);
+    if (!again) throw new Error('No Check again button.');
+    again.focus();
+
+    await press(fixture, TEXTS.checkAgain);
+
+    expect(document.activeElement).toBe(again);
   });
 });

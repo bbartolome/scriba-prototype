@@ -72,11 +72,14 @@ export function cardAbout(presetId: string): string {
 
 /**
  * The guided add flow: step 1 picks where the AI runs, step 2 gives its server address and key and
- * tests the draft, step 3 picks a model and saves (SHL-27 decisions: the guided add flow).
+ * tests the draft, step 3 picks a model, tests the draft with it, and saves (SHL-27 decisions: the
+ * guided add flow).
  *
  * A save runs in order: the create (or, on a retry, the update), the key, and the app default. Each
  * step's reply is kept, so a retry after a failure never creates a second provider, and the message
- * says what was saved. The flow ends with `saved`, and the panel reports it.
+ * says what was saved. A key is sent only when the flow shows its key field, and only once per value:
+ * a corrected key on a retry is sent. The flow reports `savingChange` so the panel can hold its other
+ * controls while a save runs, and it ends with `saved`, which the panel reports.
  */
 @Component({
   selector: 'app-guided-add',
@@ -106,6 +109,7 @@ export function cardAbout(presetId: string): string {
       min-width: 0;
       margin-top: 1rem;
       padding: 1rem;
+      border: 1px solid var(--mat-sys-outline-variant);
       border-radius: 0.75rem;
       background: var(--mat-sys-surface-container-low);
       color: var(--mat-sys-on-surface);
@@ -197,7 +201,12 @@ export function cardAbout(presetId: string): string {
           >
             {{ texts.next }}
           </button>
-          <button matButton type="button" (click)="close()">
+          <button
+            matButton
+            type="button"
+            [disabled]="saving()"
+            (click)="close()"
+          >
             {{ texts.close }}
           </button>
         </div>
@@ -231,7 +240,7 @@ export function cardAbout(presetId: string): string {
             [formControl]="form.controls.baseURL"
             [errorStateMatcher]="urlMatcher"
           />
-          <mat-hint>{{ texts.baseUrlHint }}</mat-hint>
+          <mat-hint>{{ serverHint() }}</mat-hint>
           @if (visibleUrl(); as message) {
             <mat-error>{{ message }}</mat-error>
           }
@@ -239,13 +248,16 @@ export function cardAbout(presetId: string): string {
         @for (hint of preset()?.hints ?? []; track hint) {
           <p class="hint">{{ hint }}</p>
         }
-        <app-key-field
-          [control]="form.controls.key"
-          [keySet]="false"
-          [showState]="false"
-          [required]="keyRequired()"
-          [problem]="visibleKey()"
-        />
+        @if (keyShown()) {
+          <app-key-field
+            [control]="form.controls.key"
+            [keySet]="false"
+            [showState]="false"
+            [required]="keyRequired()"
+            [problem]="visibleKey()"
+            [fieldHint]="keyHint()"
+          />
+        }
         <div class="actions">
           <button
             matButton="filled"
@@ -270,7 +282,7 @@ export function cardAbout(presetId: string): string {
           <button
             matButton
             type="button"
-            [disabled]="created() !== undefined"
+            [disabled]="saving() || created() !== undefined"
             (click)="back()"
           >
             {{ texts.back }}
@@ -278,7 +290,12 @@ export function cardAbout(presetId: string): string {
           <button matButton="filled" type="button" (click)="next()">
             {{ texts.next }}
           </button>
-          <button matButton type="button" (click)="close()">
+          <button
+            matButton
+            type="button"
+            [disabled]="saving()"
+            (click)="close()"
+          >
             {{ texts.close }}
           </button>
         </div>
@@ -302,14 +319,31 @@ export function cardAbout(presetId: string): string {
           [problems]="advancedProblemsOf()"
           [contextNote]="contextNote()"
         />
-        @if (alert(); as message) {
+        <div class="actions">
+          <button
+            matButton
+            type="button"
+            [disabled]="!canTest()"
+            (click)="test()"
+          >
+            {{ testing() ? texts.testing : texts.testConnection }}
+          </button>
+        </div>
+        <p class="hint">{{ texts.testDraftHint }}</p>
+        @if (testAlert(); as message) {
           <p role="alert" class="problem">{{ message }}</p>
+        }
+        <app-connection-test-result [result]="result()" />
+        @if (alert(); as message) {
+          <p #alertBox role="alert" tabindex="-1" class="problem">
+            {{ message }}
+          </p>
         }
         <div class="actions">
           <button
             matButton="filled"
             type="button"
-            [disabled]="!canSave()"
+            [disabled]="!saveReady()"
             (click)="save(true)"
           >
             {{ saving() ? texts.saving : texts.saveAndUse }}
@@ -317,7 +351,7 @@ export function cardAbout(presetId: string): string {
           <button
             matButton
             type="button"
-            [disabled]="!canSave()"
+            [disabled]="!saveReady()"
             (click)="save(false)"
           >
             {{ texts.saveKeepDefault }}
@@ -330,7 +364,12 @@ export function cardAbout(presetId: string): string {
           >
             {{ texts.back }}
           </button>
-          <button matButton type="button" (click)="close()">
+          <button
+            matButton
+            type="button"
+            [disabled]="saving()"
+            (click)="close()"
+          >
             {{ texts.close }}
           </button>
         </div>
@@ -343,6 +382,8 @@ export class GuidedAdd {
   readonly closed = output<void>();
   /** The save finished: the provider, and whether it is now the app default. */
   readonly saved = output<{ providerId: string; useAsDefault: boolean }>();
+  /** A save started (true) or ended (false). The panel holds its other controls while it runs. */
+  readonly savingChange = output<boolean>();
 
   protected readonly store = inject(ProvidersStore);
   private readonly injector = inject(Injector);
@@ -351,6 +392,7 @@ export class GuidedAdd {
   protected readonly titleId = `guided-add-title-${nextTitleId++}`;
   private readonly stepHeading =
     viewChild<ElementRef<HTMLElement>>('stepHeading');
+  private readonly alertRef = viewChild<ElementRef<HTMLElement>>('alertBox');
 
   protected readonly step = signal<Step>('where');
   /** The card chosen in step 1: a preset id, or ANOTHER_SERVER. */
@@ -368,8 +410,11 @@ export class GuidedAdd {
   protected readonly alert = signal<string | undefined>(undefined);
   /** The provider this flow created. Undefined until a create replies. */
   protected readonly created = signal<string | undefined>(undefined);
-  /** The key was saved for the created provider, so a retry does not send it again. */
-  private keySaved = false;
+  /**
+   * The key value the created provider holds, as the last key save sent it. A retry sends the key only
+   * when the typed value differs, so a corrected key goes out and an unchanged one does not.
+   */
+  private savedKey: string | undefined;
   /** Bumps on each value change, so a test reply for older values is dropped. */
   private version = 0;
 
@@ -413,6 +458,25 @@ export class GuidedAdd {
 
   protected readonly keyRequired = computed(
     () => this.preset()?.keyRequired === true,
+  );
+
+  /** The key field shows only for a preset that needs a key, or for another server (which may ask for one). */
+  protected readonly keyShown = computed(
+    () => this.keyRequired() || this.isAnother(),
+  );
+
+  /** The server-address hint: a local preset may show a localhost example, an online one never does. */
+  protected readonly serverHint = computed(() => {
+    const preset = this.preset();
+    if (preset === undefined) return TEXTS.baseUrlHintOther;
+    return preset.keyRequired
+      ? TEXTS.baseUrlHintOnline
+      : TEXTS.baseUrlHintLocal;
+  });
+
+  /** The key hint: an online service's key comes from its account; a local or other server's is optional. */
+  protected readonly keyHint = computed(() =>
+    this.keyRequired() ? TEXTS.keyHint : TEXTS.keyHintOptional,
   );
 
   protected readonly isOllama = computed(() => {
@@ -481,17 +545,20 @@ export class GuidedAdd {
     ),
   );
 
+  /** A test needs a valid draft. A test already running is not a reason to disable the button (focus). */
   protected readonly canTest = computed(
     () =>
-      !this.testing() &&
       this.fields() !== undefined &&
       this.urlProblem() === undefined &&
       this.keyProblem() === undefined,
   );
 
-  protected readonly canSave = computed(
+  /**
+   * Whether Save can run: the draft is valid. A save already running is not in this rule: the button
+   * stays enabled, the save guards itself, and the panel holds the other controls (savingChange).
+   */
+  protected readonly saveReady = computed(
     () =>
-      !this.saving() &&
       this.fields() !== undefined &&
       this.nameProblem() === undefined &&
       this.urlProblem() === undefined &&
@@ -519,8 +586,13 @@ export class GuidedAdd {
     });
   }
 
+  /** A new card starts a new draft: the name, key, model and test result of the last card do not carry over. */
   protected chooseCard(id: string): void {
+    if (id === this.choice()) return;
     this.choice.set(id);
+    this.form.patchValue({ name: '', key: '', model: '' });
+    this.result.set(undefined);
+    this.testAlert.set(undefined);
   }
 
   /** Step 1 to 2: fills the address from the card, once for each card. */
@@ -556,15 +628,18 @@ export class GuidedAdd {
   }
 
   protected back(): void {
+    if (this.saving()) return;
+    // Step 2 is locked once the provider exists: its address, name and card are the saved ones.
+    if (this.step() === 'connect' && this.created() !== undefined) return;
     this.shownProblems.set(false);
     this.goTo(this.step() === 'model' ? 'connect' : 'where');
   }
 
-  /** Tests the draft without saving it. The key goes only in this request (D2 of the edit form). */
+  /** Tests the draft without saving it, with the model typed in step 3 when there is one. */
   protected test(): void {
     const fields = this.fields();
-    if (fields === undefined || !this.canTest()) return;
-    const key = this.values().key;
+    if (fields === undefined || !this.canTest() || this.testing()) return;
+    const key = this.keyForRequest();
     const version = this.version;
     this.testing.set(true);
     this.result.set(undefined);
@@ -591,16 +666,17 @@ export class GuidedAdd {
   /** The save chain: create (or update on a retry), key, app default. Each failure stops the chain. */
   protected save(useAsDefault: boolean): void {
     const fields = this.fields();
-    if (fields === undefined || !this.canSave()) return;
+    if (this.saving() || fields === undefined || !this.saveReady()) return;
     const values = this.values();
-    this.saving.set(true);
+    const key = this.keyForRequest();
+    this.setSaving(true);
     this.alert.set(undefined);
     const id = this.created();
     if (id === undefined) {
       this.store.create(this.createBody(fields, values.name)).subscribe({
         next: (read) => {
           this.created.set(read.id);
-          this.saveKey(read.id, values.key, useAsDefault);
+          this.saveKey(read.id, key, useAsDefault);
         },
         error: (error: unknown) =>
           this.fail(
@@ -610,22 +686,33 @@ export class GuidedAdd {
       return;
     }
     this.store.update(id, fields).subscribe({
-      next: () => this.saveKey(id, values.key, useAsDefault),
-      error: () => this.fail(TEXTS.guidedNotUpdated),
+      next: () => this.saveKey(id, key, useAsDefault),
+      error: (error: unknown) =>
+        this.fail(
+          TEXTS.guidedNotUpdated(failureMessage(error, TEXTS.genericFailure)),
+        ),
     });
   }
 
+  /** The key a request sends: the typed one when the key field shows, and nothing when it is hidden. */
+  private keyForRequest(): string {
+    return this.keyShown() ? this.values().key : '';
+  }
+
   private saveKey(id: string, key: string, useAsDefault: boolean): void {
-    if (key === '' || this.keySaved) {
+    if (key === '' || key === this.savedKey) {
       this.saveDefault(id, useAsDefault);
       return;
     }
     this.store.setKey(id, key).subscribe({
       next: () => {
-        this.keySaved = true;
+        this.savedKey = key;
         this.saveDefault(id, useAsDefault);
       },
-      error: () => this.fail(TEXTS.guidedKeyFailed),
+      error: (error: unknown) =>
+        this.fail(
+          TEXTS.guidedKeyFailed(failureMessage(error, TEXTS.genericFailure)),
+        ),
     });
   }
 
@@ -637,21 +724,38 @@ export class GuidedAdd {
     // The model is left empty, so the default follows the provider's model (S10 of the edit form).
     this.store.setAppDefault({ providerId: id, model: '' }).subscribe({
       next: () => this.finish(id, true),
-      error: () => this.fail(TEXTS.guidedDefaultFailed),
+      error: (error: unknown) =>
+        this.fail(
+          TEXTS.guidedDefaultFailed(
+            this.savedKey !== undefined,
+            failureMessage(error, TEXTS.genericFailure),
+          ),
+        ),
     });
   }
 
   private finish(id: string, useAsDefault: boolean): void {
-    this.saving.set(false);
+    this.setSaving(false);
     this.saved.emit({ providerId: id, useAsDefault });
   }
 
+  /** A failed step: the alert says what was and was not saved, and focus moves to it. */
   private fail(message: string): void {
-    this.saving.set(false);
+    this.setSaving(false);
     this.alert.set(message);
+    afterNextRender(() => this.alertRef()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 
+  private setSaving(value: boolean): void {
+    this.saving.set(value);
+    this.savingChange.emit(value);
+  }
+
+  /** Close is held while a save runs, so the save cannot be left half done. */
   protected close(): void {
+    if (this.saving()) return;
     this.closed.emit();
   }
 

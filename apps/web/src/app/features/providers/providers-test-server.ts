@@ -6,6 +6,7 @@ import type {
 } from '@bbartolome/scriba-contracts/providers';
 import { ApiError } from '../../shell/api-error';
 import type { FakeApiClient } from '../../shell/testing/test-doubles';
+import { isOllamaProvider, OLLAMA_PULL_NOTE } from './providers-copies';
 
 // Helpers for the providers specs. Types only from the contract, and no vitest import: the app
 // compiles this file, and its tsconfig has no test types. Every body these helpers register is
@@ -110,6 +111,7 @@ function installEffectiveModel(
   }
   const listed = state.models?.[provider.id] ?? [];
   if (listed.length === 0) {
+    // The API adds the pull line as details.hint for an Ollama provider, and for no other.
     api.fail(
       'GET',
       path,
@@ -117,6 +119,7 @@ function installEffectiveModel(
         409,
         'PROVIDER_NOT_CONFIGURED',
         'The provider lists no models.',
+        isOllamaProvider(provider) ? { hint: OLLAMA_PULL_NOTE } : undefined,
       ),
     );
     return;

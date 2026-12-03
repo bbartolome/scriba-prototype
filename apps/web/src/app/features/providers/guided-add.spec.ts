@@ -5,7 +5,8 @@ import {
   PROVIDER_PRESETS,
   PROVIDERS_EXAMPLES,
 } from '@bbartolome/scriba-contracts/providers';
-import { describe, expect, it } from 'vitest';
+import { NEVER } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shell/api-error';
 import {
   createShellTestDoubles,
@@ -40,6 +41,8 @@ class FlowHost {
 }
 
 const OPENROUTER_KEY = 'sk-or-v1-typed-abcd';
+const WRONG_KEY = 'sk-or-v1-first-wrong';
+const TEST_OK = { ok: true, stage: 'chat', latencyMs: 5, modelCount: 1 };
 const OPENROUTER = PROVIDERS_EXAMPLES.openRouterProvider;
 const OLLAMA = PROVIDERS_EXAMPLES.ollamaProvider;
 
@@ -532,7 +535,10 @@ describe('guided add flow', () => {
       new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
     );
     await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
-    expect(alertOf(fixture)).toBe(TEXTS.guidedDefaultFailed);
+    // A keyed AI: its key is set, and the message says so, with the server's own words.
+    expect(alertOf(fixture)).toBe(
+      TEXTS.guidedDefaultFailed(true, 'Internal error.'),
+    );
     expect(fixture.componentInstance.saves()).toEqual([]);
 
     // Retry: the provider exists, so Save sends its update, not a create; the key was saved already.
@@ -633,5 +639,298 @@ describe('guided add flow', () => {
 
     expect(fixture.componentInstance.closes()).toBe(1);
     expect(writesOf(doubles)).toEqual([]);
+  });
+
+  it('a typed key does not follow to another card, the test result goes, and a card that asks for no key shows no key field', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    doubles.api.respond('POST', '/api/providers/test', TEST_OK);
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'openrouter');
+    await type(fixture, field(fixture, 'key'), OPENROUTER_KEY);
+    await click(fixture, buttonOf(fixture, TEXTS.testConnection));
+    expect(statusOf(fixture)).toBe(TEXTS.guidedTestNext);
+
+    // Back to step 1 and the local card: the key and the test result do not come along.
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+    await click(fixture, radioOf(fixture, 'ollama'));
+    expect(statusOf(fixture)).toBeUndefined();
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    expect(flowOf(fixture).querySelector('[name="key"]')).toBeNull();
+
+    // The test sends no key, because the card shows none.
+    await click(fixture, buttonOf(fixture, TEXTS.testConnection));
+    const local = doubles.api.requests
+      .filter((request) => request.path === '/api/providers/test')
+      .at(-1);
+    expect(local?.body).not.toHaveProperty('key');
+
+    // Another server: its key field is there, and empty.
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+    await click(fixture, radioOf(fixture, 'another'));
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    expect((field(fixture, 'key') as HTMLInputElement).value).toBe('');
+  });
+
+  it('the name and the model do not carry over to another card', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'another');
+    await type(fixture, field(fixture, 'label'), 'Mine');
+    await type(fixture, field(fixture, 'baseURL'), 'http://localhost:9000/v1');
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    await type(fixture, field(fixture, 'model'), 'some-model');
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+
+    await click(fixture, radioOf(fixture, 'ollama'));
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    expect((field(fixture, 'model') as HTMLInputElement).value).toBe('');
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+
+    await click(fixture, radioOf(fixture, 'another'));
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    expect((field(fixture, 'label') as HTMLInputElement).value).toBe('');
+  });
+
+  it('the key hint of another server does not speak of an AI service account, and a localhost example shows only for a local preset', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+
+    await chooseCard(fixture, 'ollama');
+    expect(flowOf(fixture).textContent).toContain(TEXTS.baseUrlHintLocal);
+    expect(flowOf(fixture).textContent).toContain('localhost');
+    expect(flowOf(fixture).querySelector('[name="key"]')).toBeNull();
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+
+    await click(fixture, radioOf(fixture, 'openrouter'));
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    expect(flowOf(fixture).textContent).toContain(TEXTS.baseUrlHintOnline);
+    expect(flowOf(fixture).textContent).not.toContain('localhost');
+    expect(flowOf(fixture).textContent).toContain(TEXTS.keyHint);
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+
+    await click(fixture, radioOf(fixture, 'another'));
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    expect(flowOf(fixture).textContent).toContain(TEXTS.keyHintOptional);
+    expect(flowOf(fixture).textContent).not.toContain(
+      'account at the AI service',
+    );
+  });
+
+  it('the flow buttons say Next step and Previous step, so they are not taken for the setup wizard’s Next and Back', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    await click(fixture, radioOf(fixture, 'ollama'));
+    expect(buttonOf(fixture, 'Next step')).toBeDefined();
+    await click(fixture, buttonOf(fixture, 'Next step'));
+    expect(buttonOf(fixture, 'Previous step')).toBeDefined();
+    expect(() => buttonOf(fixture, 'Next')).toThrow();
+    expect(() => buttonOf(fixture, 'Back')).toThrow();
+  });
+
+  it('step 3 tests the draft with the model typed there, and the key goes only in that request', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    doubles.api.respond('POST', '/api/providers/test', TEST_OK);
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'openrouter');
+    await type(fixture, field(fixture, 'key'), OPENROUTER_KEY);
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+
+    await type(fixture, field(fixture, 'model'), 'some/model');
+    await click(fixture, buttonOf(fixture, TEXTS.testConnection));
+
+    const sent = doubles.api.requests
+      .filter((request) => request.path === '/api/providers/test')
+      .at(-1)?.body as { draft: { model: string }; key?: string };
+    expect(sent.draft.model).toBe('some/model');
+    expect(sent.key).toBe(OPENROUTER_KEY);
+    expect(writesOf(doubles).map((write) => write.path)).toEqual([
+      '/api/providers/test',
+    ]);
+  });
+
+  it('Close and Previous step are held while a save runs, so the save is not left half done', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const answer = doubles.api.post.bind(doubles.api);
+    vi.spyOn(doubles.api, 'post').mockImplementation((path, body, schema) =>
+      path === '/api/providers' ? NEVER : answer(path, body, schema),
+    );
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'ollama');
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+
+    expect(buttonOf(fixture, TEXTS.saving)).toBeDefined();
+    expect(buttonOf(fixture, TEXTS.close).disabled).toBe(true);
+    expect(buttonOf(fixture, TEXTS.back).disabled).toBe(true);
+    await click(fixture, buttonOf(fixture, TEXTS.close));
+    expect(fixture.componentInstance.closes()).toBe(0);
+  });
+
+  it('a failed save moves focus to its alert', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'openrouter');
+    await type(fixture, field(fixture, 'key'), OPENROUTER_KEY);
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    doubles.api.fail(
+      'POST',
+      '/api/providers',
+      new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
+    );
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+
+    expect(alertOf(fixture)).toBe(
+      `${TEXTS.guidedNothingSaved} Internal error.`,
+    );
+    expect(document.activeElement).toBe(
+      flowOf(fixture).querySelector('[role="alert"]'),
+    );
+  });
+
+  it('a failed default for a keyless AI says it is saved and not the default, and does not mention a key', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'ollama');
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    doubles.api.respond('POST', '/api/providers', readView(OLLAMA));
+    doubles.api.fail(
+      'POST',
+      '/api/providers/app-default',
+      new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
+    );
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+
+    expect(alertOf(fixture)).toBe(
+      TEXTS.guidedDefaultFailed(false, 'Internal error.'),
+    );
+    expect(alertOf(fixture)).not.toContain('key');
+  });
+
+  it('a retry whose update fails says so, with the server’s message', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'ollama');
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    doubles.api.respond('POST', '/api/providers', readView(OLLAMA));
+    doubles.api.fail(
+      'POST',
+      '/api/providers/app-default',
+      new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
+    );
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+
+    doubles.api.fail(
+      'POST',
+      '/api/providers/ollama/update',
+      new ApiError(409, 'PLATFORM_INTERNAL', 'The server refused the update.'),
+    );
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+    expect(alertOf(fixture)).toBe(
+      TEXTS.guidedNotUpdated('The server refused the update.'),
+    );
+  });
+
+  it('a corrected key goes out on the retry: the key that failed is not the key that was saved', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [],
+      presets: PROVIDER_PRESETS,
+      appDefault: null,
+    });
+    const fixture = await render(doubles);
+    await chooseCard(fixture, 'openrouter');
+    await type(fixture, field(fixture, 'key'), WRONG_KEY);
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+
+    doubles.api.respond('POST', '/api/providers', readView(OPENROUTER));
+    doubles.api.fail(
+      'POST',
+      '/api/providers/key/set',
+      new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
+    );
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+    expect(alertOf(fixture)).toBe(TEXTS.guidedKeyFailed('Internal error.'));
+
+    // Back to step 2 with the corrected key, on to step 3, and save again.
+    await click(fixture, buttonOf(fixture, TEXTS.back));
+    await type(fixture, field(fixture, 'key'), OPENROUTER_KEY);
+    await click(fixture, buttonOf(fixture, TEXTS.next));
+    doubles.api.respond(
+      'POST',
+      '/api/providers/openrouter/update',
+      readView(OPENROUTER),
+    );
+    doubles.api.respond(
+      'POST',
+      '/api/providers/key/set',
+      readView(OPENROUTER, OPENROUTER_KEY),
+    );
+    doubles.api.respond('POST', '/api/providers/app-default', {
+      appDefault: { providerId: 'openrouter', model: '' },
+    });
+    const before = doubles.api.requests.length;
+    await click(fixture, buttonOf(fixture, TEXTS.saveAndUse));
+
+    const writes = writesOf(doubles, before);
+    expect(writes.map((write) => write.path)).toEqual([
+      '/api/providers/openrouter/update',
+      '/api/providers/key/set',
+      '/api/providers/app-default',
+    ]);
+    expect(writes[1]?.body).toEqual({
+      providerId: 'openrouter',
+      key: OPENROUTER_KEY,
+    });
+    expect(fixture.componentInstance.saves()).toEqual([
+      { providerId: 'openrouter', useAsDefault: true },
+    ]);
   });
 });

@@ -6,7 +6,8 @@ import {
   PROVIDERS_EXAMPLES,
   type ProviderConfig,
 } from '@bbartolome/scriba-contracts/providers';
-import { describe, expect, it } from 'vitest';
+import { NEVER } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shell/api-error';
 import {
   createShellTestDoubles,
@@ -243,7 +244,7 @@ async function startFlowWith(
 ): Promise<void> {
   await click(fixture, buttonIn(root(fixture), 'Add an AI'));
   await click(fixture, cardOf(fixture, cardId));
-  await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+  await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
 }
 
 describe('providers panel', () => {
@@ -280,7 +281,7 @@ describe('providers panel', () => {
         controlIn(flowOf(fixture), 'key'),
         OPENROUTER_KEY,
       );
-      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
       await click(fixture, buttonIn(flowOf(fixture), 'Save and use this'));
 
       // (b) After the save: the flow is closed, the masked key shows, and the page holds no key.
@@ -510,7 +511,7 @@ describe('providers panel', () => {
       const fixture = await render(doubles);
       await click(fixture, buttonIn(root(fixture), 'Add an AI'));
       await click(fixture, cardOf(fixture, 'another'));
-      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
 
       // Step 2 for another server: an empty name and address, and no key is required.
       expect(
@@ -541,7 +542,7 @@ describe('providers panel', () => {
         controlIn(flowOf(fixture), 'baseURL'),
         'http://localhost:9000/v1',
       );
-      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
       await click(
         fixture,
         buttonIn(flowOf(fixture), 'Save, keep the current default'),
@@ -633,7 +634,7 @@ describe('providers panel', () => {
       // The guided flow for a preset that needs a key: step 2 shows the key message and stays.
       await click(fixture, buttonIn(formOf(fixture), 'Close'));
       await startFlowWith(fixture, 'openrouter');
-      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
       expect(flowOf(fixture).textContent).toContain(
         'This provider needs an API key.',
       );
@@ -799,7 +800,7 @@ describe('providers panel', () => {
         controlIn(flowOf(fixture), 'key'),
         OPENROUTER_KEY,
       );
-      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
 
       doubles.api.respond('POST', '/api/providers', readView(OPENROUTER));
       doubles.api.fail(
@@ -814,7 +815,7 @@ describe('providers panel', () => {
       expect(
         flowOf(fixture).querySelector('[role="alert"]')?.textContent.trim(),
       ).toBe(
-        'The AI is saved, but its key was not saved. Press Save again to try the key once more.',
+        'The AI is saved, but its key was not saved. Press Save again to try the key once more. Internal error.',
       );
       expect(requestsTo(doubles, 'POST', '/api/providers/app-default')).toEqual(
         [],
@@ -876,7 +877,7 @@ describe('providers panel', () => {
         controlIn(flowOf(fixture), 'key'),
         OPENROUTER_KEY,
       );
-      await click(fixture, buttonIn(flowOf(fixture), 'Next'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
       expect(flowOf(fixture).querySelector('select[name="model"]')).toBeNull();
       expect(controlIn(flowOf(fixture), 'model').tagName).toBe('INPUT');
       expect(
@@ -943,6 +944,115 @@ describe('providers panel', () => {
       ]);
       expect(requestsTo(doubles, 'GET', '/api/providers')).toHaveLength(
         listsBefore + 1,
+      );
+    });
+  });
+
+  describe('SHL-27 rework: focus, and nothing left half done', () => {
+    it('Close on the flow the bottom Add button opened returns focus to that button, which is back on screen', async () => {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [OLLAMA_READ],
+        presets: PROVIDER_PRESETS,
+        appDefault: OLLAMA_DEFAULT,
+      });
+      const fixture = await render(doubles);
+      const add = buttonIn(root(fixture), 'Add an AI');
+      add.focus();
+      await click(fixture, add);
+
+      await click(fixture, buttonIn(flowOf(fixture), 'Close'));
+      expect(document.activeElement).toBe(buttonIn(root(fixture), 'Add an AI'));
+    });
+
+    it('after a saved flow, focus moves to the line that says what was saved', async () => {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [],
+        presets: PROVIDER_PRESETS,
+        appDefault: null,
+      });
+      const fixture = await render(doubles);
+      await startFlowWith(fixture, 'ollama');
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
+      doubles.api.respond('POST', '/api/providers', readView(OLLAMA));
+      doubles.api.respond('POST', '/api/providers/app-default', {
+        appDefault: { providerId: 'ollama', model: '' },
+      });
+      await click(fixture, buttonIn(flowOf(fixture), 'Save and use this'));
+
+      const line = [
+        ...root(fixture).querySelectorAll<HTMLElement>('[role="status"]'),
+      ].find((element) =>
+        element.textContent.includes('Saved. ollama is the default AI.'),
+      );
+      expect(line).toBeDefined();
+      expect(document.activeElement).toBe(line);
+    });
+
+    it('while a flow save runs, the other rows hold their Edit and Delete buttons', async () => {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [OPENROUTER_READ],
+        presets: PROVIDER_PRESETS,
+        appDefault: { providerId: 'openrouter', model: '' },
+      });
+      const answer = doubles.api.post.bind(doubles.api);
+      vi.spyOn(doubles.api, 'post').mockImplementation((path, body, schema) =>
+        path === '/api/providers' ? NEVER : answer(path, body, schema),
+      );
+      const fixture = await render(doubles);
+      await startFlowWith(fixture, 'ollama');
+      await click(fixture, buttonIn(flowOf(fixture), 'Next step'));
+      await click(fixture, buttonIn(flowOf(fixture), 'Save and use this'));
+
+      expect(buttonIn(row(fixture, 'openrouter'), 'Edit').disabled).toBe(true);
+      expect(buttonIn(row(fixture, 'openrouter'), 'Delete').disabled).toBe(
+        true,
+      );
+    });
+
+    it('while an edit save runs, its Close holds, and the other rows hold their Edit buttons', async () => {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [OLLAMA_READ, OPENROUTER_READ],
+        presets: PROVIDER_PRESETS,
+        appDefault: OLLAMA_DEFAULT,
+      });
+      const answer = doubles.api.post.bind(doubles.api);
+      const writes = vi
+        .spyOn(doubles.api, 'post')
+        .mockImplementation((path, body, schema) =>
+          path.endsWith('/update') ? NEVER : answer(path, body, schema),
+        );
+      const fixture = await render(doubles);
+      await editRow(fixture, 'openrouter');
+      await click(fixture, buttonIn(formOf(fixture), 'Save'));
+
+      expect(buttonIn(formOf(fixture), 'Close').disabled).toBe(true);
+      expect(buttonIn(row(fixture, 'ollama'), 'Edit').disabled).toBe(true);
+      // One update went out, and the second Save press is not a second update.
+      await click(fixture, buttonIn(formOf(fixture), 'Save'));
+      expect(
+        writes.mock.calls.filter(([path]) => path.endsWith('/update')),
+      ).toHaveLength(1);
+    });
+
+    it('Close on the edit form returns focus to the Edit button it opened from', async () => {
+      const doubles = createShellTestDoubles();
+      installProvidersServer(doubles.api, {
+        providers: [OLLAMA_READ],
+        presets: PROVIDER_PRESETS,
+        appDefault: OLLAMA_DEFAULT,
+      });
+      const fixture = await render(doubles);
+      const edit = buttonIn(row(fixture, 'ollama'), 'Edit');
+      edit.focus();
+      await click(fixture, edit);
+
+      await click(fixture, buttonIn(formOf(fixture), 'Close'));
+      expect(document.activeElement).toBe(
+        buttonIn(row(fixture, 'ollama'), 'Edit'),
       );
     });
   });

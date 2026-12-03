@@ -90,7 +90,7 @@ let nextNoteId = 0;
           [formControl]="control()"
           [errorStateMatcher]="problemMatcher"
         />
-        <mat-hint>{{ texts.keyHint }}</mat-hint>
+        <mat-hint>{{ fieldHint() }}</mat-hint>
         @if (problem(); as message) {
           <mat-error>{{ message }}</mat-error>
         }
@@ -112,6 +112,8 @@ export class KeyField {
   readonly showState = input(true);
   /** The message for an invalid key, shown as the field's error. */
   readonly problem = input<string | undefined>(undefined);
+  /** The hint under the input. An online service's key says where it comes from; a local one does not. */
+  readonly fieldHint = input<string>(TEXTS.keyHint);
   readonly remove = output<void>();
 
   protected readonly texts = TEXTS;
