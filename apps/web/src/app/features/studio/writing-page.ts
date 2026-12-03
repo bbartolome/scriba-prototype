@@ -16,7 +16,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, type Subscription } from 'rxjs';
 import {
   ActiveProjectSignal,
@@ -400,7 +400,20 @@ function messageOf(error: unknown): string {
           }
         </div>
 
-        @if (visibleReading(); as reading) {
+        @if (missingPath()) {
+          <p class="alert" role="alert">
+            Chapter not found.
+            @if (chapters()[0]; as first) {
+              <a
+                class="link"
+                [routerLink]="[]"
+                [queryParams]="{ path: first.path }"
+              >
+                Go to the first chapter
+              </a>
+            }
+          </p>
+        } @else if (visibleReading(); as reading) {
           @if (reading.state.status === 'ready') {
             @if (ownHeading() === undefined) {
               <h1 class="title">{{ displayTitle() }}</h1>
@@ -421,11 +434,11 @@ function messageOf(error: unknown): string {
           } @else {
             <app-skeleton />
           }
-        } @else if (current() === undefined) {
-          @if (manuscript().status === 'ready') {
-            <p class="muted">This book has no chapters to read yet.</p>
-          }
-        } @else {
+        } @else if (current() !== undefined) {
+          <app-skeleton />
+        } @else if (manuscript().status === 'ready') {
+          <p class="muted">This book has no chapters to read yet.</p>
+        } @else if (manuscript().status === 'loading') {
           <app-skeleton />
         }
       </section>
@@ -505,7 +518,10 @@ export class WritingPage {
   protected readonly readiness = inject(AssistantReadiness);
   private readonly devices = inject(DeviceClassService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly projectId = inject(ActiveProjectSignal).projectId;
+  /** The project the page was last on. A path of the URL is a chapter of that book, not of another. */
+  private shownProject: string | undefined;
   private readonly document = inject(DOCUMENT);
   private readonly askButton =
     viewChild<ElementRef<HTMLButtonElement>>('askButton');
@@ -528,10 +544,13 @@ export class WritingPage {
   protected readonly reading = signal<Reading | undefined>(undefined);
   private readSubscription: Subscription | undefined;
 
-  /** The `path` query: the chapter on screen. It is absent for the first chapter. */
+  /** The `path` query: the chapter asked for. It is absent for the first chapter, and an empty `path` is absent too. */
   private readonly queryPath = toSignal(
     this.route.queryParamMap.pipe(
-      map((params) => params.get('path') ?? undefined),
+      map((params) => {
+        const path = params.get('path');
+        return path === null || path === '' ? undefined : path;
+      }),
     ),
     { requireSync: true },
   );
@@ -548,10 +567,23 @@ export class WritingPage {
       ? state.message
       : 'Your book could not be read.';
   });
-  /** The chapter on screen: the `path` query, or the first chapter. */
-  protected readonly current = computed<string | undefined>(
-    () => this.queryPath() ?? this.chapters()[0]?.path,
-  );
+  /**
+   * The chapter on screen: the `path` query when the book has that chapter, else the first chapter. Nothing is on
+   * screen until the manuscript is read, and a path that is not a chapter is never read.
+   */
+  protected readonly current = computed<string | undefined>(() => {
+    const path = this.queryPath();
+    if (path === undefined) return this.chapters()[0]?.path;
+    return this.isChapter(path) ? path : undefined;
+  });
+  /** The `path` of the URL when the manuscript is read and has no chapter at it. The page says so. */
+  protected readonly missingPath = computed<string | undefined>(() => {
+    const path = this.queryPath();
+    if (path === undefined || this.manuscript().status !== 'ready') {
+      return undefined;
+    }
+    return this.isChapter(path) ? undefined : path;
+  });
   protected readonly chapter = computed(() =>
     this.chapters().find((entry) => entry.path === this.current()),
   );
@@ -595,6 +627,12 @@ export class WritingPage {
       const path = this.current();
       const project = this.projectId();
       untracked(() => this.readText(project, path));
+    });
+
+    // The path of the URL names a chapter of one book: when the project changes, it leaves the URL.
+    effect(() => {
+      const project = this.projectId();
+      untracked(() => this.leaveOtherBook(project));
     });
 
     // A changed file of the book: the text on screen is read again when that file is the chapter on screen.
@@ -700,6 +738,34 @@ export class WritingPage {
     if (this.savedOverflow === undefined) return;
     this.document.body.style.overflow = this.savedOverflow;
     this.savedOverflow = undefined;
+  }
+
+  /** Whether a path is a chapter of the book. Nothing is a chapter until the manuscript is read. */
+  private isChapter(path: string): boolean {
+    return (
+      this.manuscript().status === 'ready' &&
+      this.chapters().some((entry) => entry.path === path)
+    );
+  }
+
+  /** The project changed: a `path` of the URL is dropped, since it named a chapter of the other book. */
+  private leaveOtherBook(project: string | undefined): void {
+    const previous = this.shownProject;
+    this.shownProject = project;
+    if (
+      previous === undefined ||
+      project === undefined ||
+      previous === project ||
+      this.queryPath() === undefined
+    ) {
+      return;
+    }
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { path: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Reads the text of a chapter. The previous read is dropped, and a reply for another chapter is not kept. */

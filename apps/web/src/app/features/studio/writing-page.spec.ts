@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shell/api-error';
+import { ACTIVE_PROJECT_PATH } from '../../shell/project-store-copies';
 import { EFFECTIVE_MODEL_PATH } from '../../shell/providers-copies';
 import {
   restoreMatchMedia,
@@ -626,5 +627,84 @@ describe('the writing view on a phone', () => {
     } finally {
       document.body.style.overflow = '';
     }
+  });
+});
+
+/** The text of the page's alert, or undefined when the page has none. */
+function alertOf(harness: RouterTestingHarness): string | undefined {
+  harness.detectChanges();
+  return rootOf(harness).querySelector('[role="alert"]')?.textContent?.trim();
+}
+
+/** The link of the alert that goes to the first chapter. */
+function firstChapterLinkOf(
+  harness: RouterTestingHarness,
+): HTMLAnchorElement | undefined {
+  return Array.from(
+    rootOf(harness).querySelectorAll<HTMLAnchorElement>('[role="alert"] a'),
+  ).find((link) => link.textContent?.trim() === 'Go to the first chapter');
+}
+
+describe('the writing view: the path of the URL', () => {
+  it('W23 a path that is not a chapter is never read: the page says the chapter is not found, and links to the first one', async () => {
+    const { providers, book } = setUp();
+    const harness = await renderRoute(
+      '/projects/b1/write?path=project.yaml',
+      providers,
+    );
+    await vi.waitFor(() => {
+      expect(alertOf(harness)).toContain('Chapter not found.');
+    }, LOAD_WAIT);
+
+    expect(book.reads).not.toContain('project.yaml');
+    expect(readingOf(harness)).toBe('');
+    expect(firstChapterLinkOf(harness)?.getAttribute('href')).toMatch(
+      /path=drafts(%2F|\/)ch01\.md$/,
+    );
+  });
+
+  it('W24 an empty path is no path: the first chapter is on screen, with no alert', async () => {
+    const { providers } = setUp();
+    const harness = await renderRoute('/projects/b1/write?path=', providers);
+    await vi.waitFor(() => {
+      expect(readingOf(harness)).toContain('Rain fell on the town.');
+    }, LOAD_WAIT);
+    expect(alertOf(harness)).toBeUndefined();
+  });
+
+  it('W25 the link to the first chapter opens it', async () => {
+    const { providers } = setUp();
+    const harness = await renderRoute(
+      '/projects/b1/write?path=drafts%2Fmissing.md',
+      providers,
+    );
+    await vi.waitFor(() => {
+      expect(firstChapterLinkOf(harness)).toBeDefined();
+    }, LOAD_WAIT);
+
+    firstChapterLinkOf(harness)?.click();
+    await vi.waitFor(() => {
+      expect(readingOf(harness)).toContain('Rain fell on the town.');
+    }, LOAD_WAIT);
+    expect(alertOf(harness)).toBeUndefined();
+    expect(TestBed.inject(Router).url).toMatch(/path=drafts(%2F|\/)ch01\.md$/);
+  });
+
+  it('W26 a project change drops the path of the old book from the URL', async () => {
+    const { doubles, providers } = setUp();
+    const harness = await renderRoute(
+      '/projects/b1/write?path=drafts%2Fthe-dawn.md',
+      providers,
+    );
+    await vi.waitFor(() => {
+      expect(readingOf(harness)).toContain('Light came slowly');
+    }, LOAD_WAIT);
+
+    // The server's active project is b2 now, so the URL of b2 is allowed and the page is for b2.
+    doubles.api.respond('GET', ACTIVE_PROJECT_PATH, { active: 'b2' });
+    await harness.navigateByUrl('/projects/b2/write?path=drafts%2Fthe-dawn.md');
+    await vi.waitFor(() => {
+      expect(TestBed.inject(Router).url).toBe('/projects/b2/write');
+    }, LOAD_WAIT);
   });
 });
