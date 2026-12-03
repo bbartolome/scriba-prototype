@@ -18,6 +18,7 @@ import {
   type TailscaleStatus,
 } from '@bbartolome/scriba-contracts/setup-auth';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { from, switchMap } from 'rxjs';
 import { APP_ROUTES } from '../../app.routes';
 import { ApiError } from '../../shell/api-error';
 import {
@@ -623,6 +624,75 @@ describe('Settings: the page heading, saved answers and sign-out', () => {
       ),
     );
     expect(rootOf(harness).textContent).not.toContain('Saved.');
+  });
+
+  it('S7 a save in one section is sent while the other section waits; a second save in a waiting section is not sent and says so', async () => {
+    const doubles = createShellTestDoubles();
+    respondSettingsReads(doubles, SETUP_AUTH_EXAMPLES.tailscaleUnavailable);
+    // The first preferences save waits until the test releases it; every other request answers at once.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const realPost = doubles.api.post.bind(doubles.api);
+    let held = false;
+    const post: typeof doubles.api.post = (path, body, schema) => {
+      if (path !== PREFERENCES_ROUTE || held) {
+        return realPost(path, body, schema);
+      }
+      held = true;
+      return from(gate).pipe(switchMap(() => realPost(path, body, schema)));
+    };
+    doubles.api.post = post;
+    const fill = (root: HTMLElement, selector: string, value: string) => {
+      const field = root.querySelector<HTMLInputElement>(selector);
+      if (!field) throw new Error(`no field ${selector}`);
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+    };
+    const harness = await renderSettings(doubles);
+    await settle(harness, (root) =>
+      expect(root.querySelector('input[name="authorName"]')).not.toBeNull(),
+    );
+
+    fill(rootOf(harness), 'input[name="authorName"]', 'Grace');
+    harness.detectChanges();
+    buttonNamed(rootOf(harness), 'Save name')?.click();
+    await settle(harness, (root) =>
+      expect(root.textContent).toContain('Saving…'),
+    );
+
+    // The name request waits (it is recorded once released). A default save goes out now; it is not dropped.
+    fill(rootOf(harness), 'input[name="defaultGenrePack"]', 'fiction');
+    harness.detectChanges();
+    buttonNamed(rootOf(harness), 'Save default')?.click();
+    await settle(harness, () =>
+      expect(postsTo(doubles, PREFERENCES_ROUTE)).toHaveLength(1),
+    );
+    expect(postsTo(doubles, PREFERENCES_ROUTE).map((r) => r.body)).toEqual([
+      { defaultGenrePack: 'fiction' },
+    ]);
+
+    // A second name save while the first waits is not sent, and the section says why.
+    fill(rootOf(harness), 'input[name="authorName"]', 'Grace Hopper');
+    harness.detectChanges();
+    buttonNamed(rootOf(harness), 'Save name')?.click();
+    await settle(harness, (root) =>
+      expect(root.textContent).toContain(
+        'Still saving. Save again once this says Saved.',
+      ),
+    );
+    expect(postsTo(doubles, PREFERENCES_ROUTE)).toHaveLength(1);
+
+    // The first name answer arrives: the name is sent once, and the section stops saying it is still saving.
+    release();
+    await settle(harness, (root) =>
+      expect(root.textContent).not.toContain('Still saving'),
+    );
+    expect(postsTo(doubles, PREFERENCES_ROUTE).map((r) => r.body)).toEqual([
+      { defaultGenrePack: 'fiction' },
+      { authorName: 'Grace' },
+    ]);
   });
 
   it('S6 a failed sign-out says so on the page and does not leave it', async () => {

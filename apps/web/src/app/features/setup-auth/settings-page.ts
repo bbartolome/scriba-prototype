@@ -312,15 +312,23 @@ export class SettingsPage {
   }
 
   /**
-   * Posts the changed fields of one section. A second save while one is in flight is not sent. The section's
-   * notice says "Saving", then "Saved." once the server has answered, or the server's message when it refused.
+   * Posts the changed fields of one section. Each section waits for its own request only: a save in the other
+   * section is sent. A second save while this section is still in flight is not sent, but its notice says so
+   * (the typed value stays in the field), so no save is dropped without a word. The notice says "Saving", then
+   * "Saved." once the server has answered, or the server's message when it refused.
    */
   protected onSavePreferences(
     changed: Partial<Preferences>,
     section: 'name' | 'defaults',
   ): void {
-    if (this.savingNow()) return;
     const notice = section === 'name' ? this.nameNotice : this.defaultsNotice;
+    if (notice()?.tone === 'saving') {
+      notice.set({
+        tone: 'saving',
+        text: 'Still saving. Save again once this says Saved.',
+      });
+      return;
+    }
     notice.set({ tone: 'saving', text: 'Saving…' });
     void this.loaded.then(
       (contract) => {
@@ -348,13 +356,6 @@ export class SettingsPage {
     this.whenLoaded((contract) => {
       void this.router.navigateByUrl(contract.SETUP_PAGE_PATH);
     });
-  }
-
-  private savingNow(): boolean {
-    return (
-      this.nameNotice()?.tone === 'saving' ||
-      this.defaultsNotice()?.tone === 'saving'
-    );
   }
 
   /** Runs an action once the contract is loaded. A failed load has its own alert, so none runs then. */
