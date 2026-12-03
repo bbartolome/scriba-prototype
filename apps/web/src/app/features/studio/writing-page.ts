@@ -246,8 +246,12 @@ function messageOf(error: unknown): string {
         gap: 8px;
         flex: none;
       }
+      /* A pill 44 px tall: border-box, so the padding and the border sit inside the 44 px minimum, and the number and
+         the title are a row with a gap between them. */
       .writing:not(.phone) .chapter {
-        display: block;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
         flex: none;
         white-space: nowrap;
         padding: 10px 16px;
@@ -294,6 +298,7 @@ function messageOf(error: unknown): string {
     }
     .writing.phone .chapter {
       display: block;
+      box-sizing: border-box;
       flex: none;
       white-space: nowrap;
       padding: 10px 16px;

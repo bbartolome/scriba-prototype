@@ -124,6 +124,20 @@ for (const { width, height, project } of SIZES) {
       );
       await expectNoSidewaysScroll(page);
 
+      // A chapter chip is a pill 44 px tall or less, wider than it is tall, with its number and title apart.
+      const chip = outline.getByRole('link', { name: /One/ });
+      const chipBox = await chip.boundingBox();
+      const numberBox = await chip.locator('.num').boundingBox();
+      const titleBox = await chip.locator('.name').boundingBox();
+      if (!chipBox || !numberBox || !titleBox) {
+        throw new Error('The first chapter chip is not in view.');
+      }
+      expect(chipBox.height).toBeLessThanOrEqual(44);
+      expect(chipBox.width).toBeGreaterThan(chipBox.height);
+      expect(
+        titleBox.x - (numberBox.x + numberBox.width),
+      ).toBeGreaterThanOrEqual(4);
+
       // A chapter chip opens its chapter.
       await outline.getByRole('link', { name: /Two/ }).click();
       await expect(page).toHaveURL(/\/write\?path=drafts(%2F|\/)ch2\.md$/);
