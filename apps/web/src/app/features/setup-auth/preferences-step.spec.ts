@@ -26,6 +26,7 @@ import {
 import { ThemeToggle } from '../../shell';
 import { ProvidersPanel } from '../providers/providers.routes';
 import { GENRE_PACK_CHOICES } from './preferences-form';
+import { SetupPage } from './setup-page';
 import { StepBody } from './step-body';
 
 /** Stands in for the Model providers panel, which makes its own reads. */
@@ -76,6 +77,10 @@ async function renderSetup(
     remove: { imports: [ProvidersPanel] },
     add: { imports: [ProvidersStub] },
   });
+  // SetupPage caches its view, and the view keeps the directive definitions it was built with.
+  // Overriding SetupPage too gives this test its own SetupPage definition, so no view outlives
+  // this test's StepBody override.
+  TestBed.overrideComponent(SetupPage, {});
   TestBed.configureTestingModule({
     providers: [provideRouter(APP_ROUTES), ...providers],
   });
