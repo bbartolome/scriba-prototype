@@ -234,6 +234,16 @@ function ownPath(row: ToolRow): ApiPath {
       cursor: pointer;
     }
 
+    summary::before {
+      content: '▸';
+      flex: none;
+      color: var(--mat-sys-primary);
+    }
+
+    details[open] > summary::before {
+      content: '▾';
+    }
+
     summary h2 {
       margin: 0;
       font: var(--mat-sys-title-large);

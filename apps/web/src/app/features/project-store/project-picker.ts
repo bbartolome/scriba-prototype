@@ -226,6 +226,17 @@ function problemOf(error: unknown): Problem {
       cursor: pointer;
     }
 
+    summary::before {
+      content: '▸';
+      flex: none;
+      margin-right: 8px;
+      color: var(--mat-sys-primary);
+    }
+
+    details[open] > summary::before {
+      content: '▾';
+    }
+
     details > div {
       display: flex;
       flex-direction: column;
@@ -249,7 +260,7 @@ function problemOf(error: unknown): Problem {
       help="Open a book, start a new one, or explore a sample."
     >
       <section aria-labelledby="books-heading" [attr.aria-busy]="busy()">
-        <h2 id="books-heading">Your books</h2>
+        <h2 id="books-heading">Books</h2>
         @if (listProblem(); as problem) {
           <div role="alert" tabindex="-1" class="problem" #listAlert>
             <p>{{ problem.message }}</p>

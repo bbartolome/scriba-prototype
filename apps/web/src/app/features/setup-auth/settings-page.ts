@@ -78,6 +78,17 @@ const signOutCopy: ResponseSchema<null> = {
       cursor: pointer;
     }
 
+    summary::before {
+      content: '▸';
+      flex: none;
+      margin-right: 8px;
+      color: var(--mat-sys-primary);
+    }
+
+    details[open] > summary::before {
+      content: '▾';
+    }
+
     summary h2 {
       margin: 0;
       font: var(--mat-sys-title-large);

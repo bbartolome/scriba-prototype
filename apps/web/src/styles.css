@@ -33,3 +33,21 @@
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
+
+/*
+ * Phone rules (SHL-28, brief: phone first-class). Text fields are 16 px, so a phone does not zoom on focus and
+ * the text is the size the page was designed for. Material buttons and switches are at least 44 px tall, the
+ * touch target the guided screens promise. Only the phone width is changed.
+ */
+@media (max-width: 599px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .mat-mdc-button-base,
+  .mat-mdc-slide-toggle {
+    min-height: 44px;
+  }
+}
