@@ -438,16 +438,19 @@ describe('extra behaviour', () => {
   it.each([
     ['a phone, unified', PHONE],
     ['a desktop, side by side', DESKTOP],
-  ])('W1 wraps long prose lines on %s: every side has the wrapping class', async (_name, size) => {
-    const prose = `${'A long sentence of prose that keeps on going. '.repeat(30)}\n`;
-    const { root } = await render(size, 'Short.\n', prose);
+  ])(
+    'W1 wraps long prose lines on %s: every side has the wrapping class',
+    async (_name, size) => {
+      const prose = `${'A long sentence of prose that keeps on going. '.repeat(30)}\n`;
+      const { root } = await render(size, 'Short.\n', prose);
 
-    const sides = root.querySelectorAll('.cm-content');
-    expect(sides.length).toBeGreaterThan(0);
-    for (const side of sides) {
-      expect(side.classList.contains('cm-lineWrapping')).toBe(true);
-    }
-  });
+      const sides = root.querySelectorAll('.cm-content');
+      expect(sides.length).toBeGreaterThan(0);
+      for (const side of sides) {
+        expect(side.classList.contains('cm-lineWrapping')).toBe(true);
+      }
+    },
+  );
 
   it('W2 wraps the editable proposed side, so the merge view still edits and emits the text', async () => {
     const prose = `${'A long sentence of prose that keeps on going. '.repeat(30)}\n`;
@@ -455,7 +458,9 @@ describe('extra behaviour', () => {
     host.editable.set(true);
     await update(fixture);
 
-    const content = root.querySelector('.cm-content[aria-label^="Proposed text"]');
+    const content = root.querySelector(
+      '.cm-content[aria-label^="Proposed text"]',
+    );
     expect(content?.classList.contains('cm-lineWrapping')).toBe(true);
   });
 
