@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
 import type { DraftVersion } from '@bbartolome/scriba-contracts/project-store';
 import {
   catchError,
@@ -23,6 +24,7 @@ import {
   ApiError,
   DeviceClassService,
   DiffView,
+  PROJECT_CONTROL_STYLES,
   SSE_CLIENT,
 } from '../../shell';
 import { projectFilePath, readCopy } from '../../shell/project-store-copies';
@@ -78,31 +80,34 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
  * read again on each files-changed event for its project and on each reconcile tick.
  */
 @Component({
-  imports: [DiffView],
+  imports: [DiffView, MatButton],
   selector: 'app-version-history',
-  styles: `
-    :host {
-      display: block;
-      flex: 1 1 16rem;
-      min-width: 0;
-    }
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      :host {
+        display: block;
+        flex: 1 1 16rem;
+        min-width: 0;
+      }
 
-    ul {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
 
-    li {
-      padding: 4px 0;
-    }
+      li {
+        padding: 4px 0;
+      }
 
-    button {
-      display: inline-block;
-      min-height: 44px;
-      padding-block: 0.5rem;
-    }
-  `,
+      button {
+        display: inline-block;
+        min-height: 44px;
+        padding-block: 0.5rem;
+      }
+    `,
+  ],
   template: `
     <section aria-labelledby="version-history-heading">
       <h3 id="version-history-heading">Version history</h3>
@@ -117,6 +122,7 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
           <li>
             <button
               type="button"
+              [matButton]="selected() === version.id ? 'filled' : 'outlined'"
               [attr.aria-pressed]="selected() === version.id"
               (click)="select(version.id)"
             >
@@ -141,6 +147,7 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
       @if (restorable() && selected() !== undefined) {
         <button
           type="button"
+          matButton="outlined"
           [disabled]="restoring()"
           (click)="confirming.set(true)"
         >
@@ -153,10 +160,21 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
             Restore this version? The current text is saved as a new version
             first.
           </p>
-          <button type="button" [disabled]="restoring()" (click)="restore()">
+          <button
+            type="button"
+            matButton="filled"
+            [disabled]="restoring()"
+            (click)="restore()"
+          >
             Confirm restore
           </button>
-          <button type="button" (click)="confirming.set(false)">Cancel</button>
+          <button
+            type="button"
+            matButton="outlined"
+            (click)="confirming.set(false)"
+          >
+            Cancel
+          </button>
         </div>
       }
       @if (restoreFailure(); as message) {

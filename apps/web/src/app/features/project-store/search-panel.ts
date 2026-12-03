@@ -27,7 +27,13 @@ import {
   switchMap,
   timer,
 } from 'rxjs';
-import { ActiveProjectSignal, API_CLIENT, ApiError } from '../../shell';
+import {
+  ActiveProjectSignal,
+  API_CLIENT,
+  ApiError,
+  PHONE_QUERY,
+  PROJECT_CONTROL_STYLES,
+} from '../../shell';
 import { projectSearchPath, searchResultCopy } from './search-contract';
 
 type Scope = 'sources' | 'entities';
@@ -60,54 +66,68 @@ function failureMessage(error: unknown): string {
 @Component({
   imports: [MatButtonToggleGroup, MatButtonToggle, RouterLink],
   selector: 'app-search-panel',
-  styles: `
-    :host {
-      display: block;
-      margin-bottom: 16px;
-    }
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      :host {
+        display: block;
+        margin-bottom: 16px;
+      }
 
-    label {
-      display: block;
-    }
+      label {
+        display: block;
+      }
 
-    input {
-      display: block;
-      box-sizing: border-box;
-      width: 100%;
-      max-width: 32rem;
-      min-height: 32px;
-    }
+      input {
+        display: block;
+        width: 100%;
+        max-width: 32rem;
+      }
 
-    mat-button-toggle-group {
-      margin: 8px 0;
-    }
+      mat-button-toggle-group {
+        margin: 8px 0;
+      }
 
-    ol {
-      max-height: 50vh;
-      overflow: auto;
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
+      ol {
+        max-height: 50vh;
+        overflow: auto;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
 
-    li {
-      padding: 4px 0;
-    }
+      li {
+        padding: 4px 0;
+      }
 
-    a {
-      display: block;
-      min-height: 32px;
-    }
+      a {
+        display: block;
+        min-height: 32px;
+      }
 
-    .path {
-      display: block;
-      font-weight: 600;
-    }
+      .path {
+        display: block;
+        font-weight: 600;
+      }
 
-    .snippet {
-      display: block;
-    }
-  `,
+      .snippet {
+        display: block;
+      }
+
+      /* The scope toggles and the result links are touch targets on a phone, so they are 44 px tall there. */
+      @media ${PHONE_QUERY} {
+        mat-button-toggle {
+          min-height: 44px;
+        }
+
+        a {
+          display: flex;
+          align-items: center;
+          min-height: 44px;
+        }
+      }
+    `,
+  ],
   template: `
     <label for="project-search">Search the project</label>
     <input id="project-search" type="search" #box (input)="typed(box.value)" />

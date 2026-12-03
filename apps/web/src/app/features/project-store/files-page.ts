@@ -1,15 +1,18 @@
 import {
+  afterNextRender,
   afterRenderEffect,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { FileEntry } from '@bbartolome/scriba-contracts/project-store';
 import {
@@ -30,6 +33,8 @@ import {
   DeviceClassService,
   EditorLayout,
   MarkdownPreview,
+  PHONE_QUERY,
+  PROJECT_CONTROL_STYLES,
   SSE_CLIENT,
 } from '../../shell';
 import { projectFilePath, readCopy } from '../../shell/project-store-copies';
@@ -144,64 +149,93 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
     VersionHistory,
     EditorLayout,
     MarkdownPreview,
+    MatButton,
     RouterLink,
     SearchPanel,
   ],
   selector: 'app-files-page',
-  styles: `
-    :host {
-      display: block;
-      padding: 16px;
-      overflow-wrap: anywhere;
-    }
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      :host {
+        display: block;
+        padding: 16px;
+        overflow-wrap: anywhere;
+      }
 
-    .layout {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 16px;
-    }
+      .layout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 16px;
+      }
 
-    ul {
-      flex: 1 1 12rem;
-      min-width: 0;
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
+      ul {
+        flex: 1 1 12rem;
+        min-width: 0;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
 
-    li {
-      padding: 4px 0;
-    }
+      li {
+        padding: 4px 0;
+      }
 
-    a {
-      display: inline-block;
-      min-height: 32px;
-    }
+      a {
+        display: inline-block;
+        min-height: 32px;
+      }
 
-    .preview {
-      position: relative;
-      flex: 2 1 20rem;
-      min-width: 0;
-    }
+      .preview {
+        position: relative;
+        flex: 2 1 20rem;
+        min-width: 0;
+      }
 
-    .check {
-      display: inline-block;
-      min-height: 44px;
-      padding-block: 0.5rem;
-    }
+      .note {
+        margin: 0 0 8px;
+        color: var(--mat-sys-on-surface-variant);
+      }
 
-    .editor[hidden] {
-      display: none;
-    }
+      .back {
+        margin-bottom: 8px;
+      }
 
-    .anchor {
-      position: absolute;
-      left: 0;
-      width: 0;
-      height: 0;
-    }
-  `,
+      .check {
+        display: inline-block;
+        min-height: 44px;
+        padding-block: 0.5rem;
+      }
+
+      .editor[hidden] {
+        display: none;
+      }
+
+      .anchor {
+        position: absolute;
+        left: 0;
+        width: 0;
+        height: 0;
+      }
+
+      /*
+     * A phone shows one thing at a time: the list, or the open file above it. The file's place is set by its
+     * class, so a tap on the list brings the file to the top, where the author reads it.
+     */
+      @media ${PHONE_QUERY} {
+        .preview.open {
+          order: -1;
+        }
+
+        a {
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
+        }
+      }
+    `,
+  ],
   template: `
     <h2>Files</h2>
     <app-search-panel />
@@ -209,7 +243,7 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
       <p role="alert">{{ message }}</p>
     }
     <div class="layout">
-      <ul aria-label="Project files">
+      <ul aria-label="Project files" tabindex="-1" #list>
         @for (row of rows(); track row.path) {
           <li [style.padding-left.rem]="row.depth * 0.75">
             @if (row.kind === 'file') {
@@ -225,7 +259,25 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
           </li>
         }
       </ul>
-      <section class="preview">
+      <section
+        class="preview"
+        aria-label="Selected file"
+        tabindex="-1"
+        #preview
+        [class.open]="selected() !== undefined"
+      >
+        @if (phone() && selected() !== undefined) {
+          <p class="note">
+            Reading only on a phone. Edit on a tablet or computer.
+          </p>
+          <a
+            class="back"
+            matButton="outlined"
+            [routerLink]="[]"
+            [queryParams]="{ path: null }"
+            >All files</a
+          >
+        }
         @if (checkId(); as id) {
           <a
             class="check"
@@ -351,6 +403,26 @@ export class FilesPage {
   private readonly anchor = viewChild<ElementRef<HTMLElement>>('anchor');
   private scrolledFor: string | undefined;
 
+  private readonly injector = inject(Injector);
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  private readonly preview = viewChild<ElementRef<HTMLElement>>('preview');
+
+  /**
+   * On a phone the open file sits above the list, so a tap on a file has a visible result: the file's place takes
+   * focus, which scrolls it into view. Closing it (All files) returns the focus to the list. A tablet or a desktop
+   * keeps its focus where it is.
+   */
+  private focusOpenFile(path: string | undefined): void {
+    afterNextRender(
+      () => {
+        if (!this.phone()) return;
+        const element = path === undefined ? this.list() : this.preview();
+        element?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** The mark's place, as a percentage of the content: the offset's share of its length. */
   protected readonly anchorTop = computed(() => {
     const offset = this.offset();
@@ -460,10 +532,12 @@ export class FilesPage {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((path) => {
+        const previous = this.selected();
         this.selected.set(path);
         this.content.set(undefined);
         this.fileFailure.set(undefined);
         this.fileReads.next(path);
+        if (path !== previous) this.focusOpenFile(path);
       });
 
     // The passage of a search result: a tree link drops the offset, so its file is shown at the top.

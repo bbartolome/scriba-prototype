@@ -328,6 +328,56 @@ describe('FilesPage', () => {
     expect(saves).toHaveLength(0);
   });
 
+  it('T13 a phone tap on a file puts the file first and focuses it, with a way back to the list', async () => {
+    restoreMatchMedia();
+    stubMatchMedia(390, 844);
+    const doubles = createShellTestDoubles();
+    doubles.api.respond('GET', LIST, { entries: TREE });
+    doubles.api.respond('GET', READ, read('sources/outline.md', OUTLINE));
+    const harness = await render(doubles, '/projects/p1/files');
+
+    const preview = root(harness).querySelector<HTMLElement>('section.preview');
+    expect(preview?.classList.contains('open')).toBe(false);
+    expect(root(harness).querySelector('.back')).toBeNull();
+
+    linkNamed(harness, 'outline.md')?.click();
+    await settle(harness);
+
+    expect(preview?.classList.contains('open')).toBe(true);
+    expect(document.activeElement).toBe(preview);
+    expect(root(harness).querySelector('.note')?.textContent).toContain(
+      'Reading only on a phone',
+    );
+
+    const back = Array.from(root(harness).querySelectorAll('a')).find(
+      (link) => link.textContent?.trim() === 'All files',
+    );
+    expect(back).toBeDefined();
+    back?.click();
+    await settle(harness);
+
+    expect(preview?.classList.contains('open')).toBe(false);
+    expect(document.activeElement).toBe(
+      root(harness).querySelector('ul[aria-label="Project files"]'),
+    );
+  });
+
+  it('T14 on a desktop a tap on a file keeps the focus where it was, with no reading note or All files link', async () => {
+    const doubles = createShellTestDoubles();
+    doubles.api.respond('GET', LIST, { entries: TREE });
+    doubles.api.respond('GET', READ, read('sources/outline.md', OUTLINE));
+    const harness = await render(doubles, '/projects/p1/files');
+
+    linkNamed(harness, 'outline.md')?.click();
+    await settle(harness);
+
+    expect(root(harness).querySelector('.note')).toBeNull();
+    expect(root(harness).querySelector('.back')).toBeNull();
+    expect(document.activeElement).not.toBe(
+      root(harness).querySelector('section.preview'),
+    );
+  });
+
   it('T10 the page sends only GET requests', async () => {
     const doubles = createShellTestDoubles();
     doubles.api.respond('GET', LIST, { entries: TREE });
