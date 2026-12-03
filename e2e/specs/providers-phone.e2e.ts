@@ -68,11 +68,13 @@ test('the providers page fits 390 by 844, the AI models item opens it, and the a
   await aiModels.click();
   await expect(page).toHaveURL(/\/providers$/);
 
-  // The page: its title, the App default select, and the new provider's row.
+  // The page: its title, the default select, and the new provider's row (SHL-27: "AI models").
   await expect(
-    page.getByRole('heading', { name: 'Model providers', exact: true }),
+    page.getByRole('heading', { name: 'AI models', exact: true }),
   ).toBeVisible();
-  const appDefault = page.getByLabel('App default', { exact: true });
+  const appDefault = page.getByLabel('Default AI (app default)', {
+    exact: true,
+  });
   await expectReachable(appDefault);
   const row = page.locator('ul[aria-label="Providers"] > li').filter({
     has: page.locator('.provider-id', { hasText: new RegExp(`^${newId}$`) }),
@@ -108,6 +110,15 @@ test('the providers page fits 390 by 844, the AI models item opens it, and the a
     page.getByRole('heading', { name: 'Connection test', exact: true }),
   ).toBeVisible();
 
+  // The guided add flow at phone width (SHL-27): its first card is reachable, and Close leaves the list.
+  await page
+    .getByRole('button', { name: 'Add an AI', exact: true })
+    .first()
+    .click();
+  await expectReachable(page.getByRole('radio', { name: /^Another server/ }));
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(row).toBeVisible();
+
   // The page does not scroll sideways, and no page error was raised.
   const documentFits = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -121,4 +132,35 @@ test('the providers page fits 390 by 844, the AI models item opens it, and the a
     data: { providerId: prior.providerId, model: prior.model },
   });
   expect(restored.status()).toBe(200);
+});
+
+test('the settings page embeds the same AI models panel at 390 by 844', async ({
+  page,
+}) => {
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+
+  const library = process.env.SCRIBA_E2E_LIBRARY!;
+  const setupUrl = (
+    await readFile(join(library, '.scriba', 'setup-url'), 'utf8')
+  ).trim();
+  await page.goto(setupUrl);
+
+  // The settings page's providers section is the same panel: its banner, and its default select.
+  await page.goto('/settings');
+  await expect(
+    page.getByRole('heading', { name: 'Model providers', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.locator('app-providers-panel section.banner'),
+  ).toBeVisible();
+  await expectReachable(
+    page.getByLabel('Default AI (app default)', { exact: true }),
+  );
+
+  const documentFits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  );
+  expect(documentFits).toBe(true);
+  expect(errors).toEqual([]);
 });
