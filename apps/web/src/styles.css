@@ -1,6 +1,19 @@
 /* You can add global styles to this file, and also import other style files */
 @import '@fontsource/material-icons/index.css';
 
+/*
+ * Roboto, the typeface the Material theme names. Material's typography tokens use weights 400 and
+ * 500; 700 covers the app's own 600 headings and the browser's bold. Only the latin and latin-ext
+ * subsets are imported. Each file declares a unicode-range, so the browser fetches a subset only for
+ * the characters on the page.
+ */
+@import '@fontsource/roboto/latin-400.css';
+@import '@fontsource/roboto/latin-500.css';
+@import '@fontsource/roboto/latin-700.css';
+@import '@fontsource/roboto/latin-ext-400.css';
+@import '@fontsource/roboto/latin-ext-500.css';
+@import '@fontsource/roboto/latin-ext-700.css';
+
 /* The package has no ligature class; Material's mat-icon adds .material-icons and sets no font. */
 .material-icons {
   font-family: 'Material Icons';

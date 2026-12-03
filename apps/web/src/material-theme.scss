@@ -37,6 +37,9 @@ body {
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
+  // The shorthand above names Roboto with no fallback, so a browser without it would use its serif.
+  // Keep the theme's family and add a sans-serif fallback after it.
+  font-family: var(--mat-sys-body-medium-font), sans-serif;
 
   // Reset the user agent margin.
   margin: 0;
