@@ -1,12 +1,15 @@
 import {
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import {
   takeUntilDestroyed,
@@ -91,6 +94,17 @@ export interface ChatDraft {
 type Refresh =
   | { readonly ok: true; readonly run: AgentRunState | null }
   | { readonly ok: false; readonly error: unknown };
+
+/** Brings the last turn of the stream into view, at the bottom of the box that scrolls it. */
+function keepLastInView(stream: HTMLElement): void {
+  const last = stream.lastElementChild;
+  if (
+    last instanceof HTMLElement &&
+    typeof last.scrollIntoView === 'function'
+  ) {
+    last.scrollIntoView({ block: 'end' });
+  }
+}
 
 /** A status of a pending change that closes it: an accepted or a rejected change needs no review (AGL-14 P9). */
 function isClosed(status: string | undefined): boolean {
@@ -411,7 +425,7 @@ function checkedOf(event: Event): boolean {
         </button>
       }
 
-      <section class="stream" aria-label="Messages">
+      <section #stream class="stream" aria-label="Messages">
         @for (entry of entries(); track entry.turn.runId) {
           <article class="turn">
             @if (entry.turn.intent; as intent) {
@@ -492,6 +506,7 @@ export class ChatPanel {
   private readonly events = inject(SSE_CLIENT);
   private readonly destroyRef = inject(DestroyRef);
   private readonly projectId = inject(ActiveProjectSignal).projectId;
+  private readonly stream = viewChild<ElementRef<HTMLElement>>('stream');
 
   /** Embedded: the compact assistant panel of another view. The full page is the default. */
   readonly embedded = input(false);
@@ -598,6 +613,25 @@ export class ChatPanel {
   private readonly requestedSources = new Set<string>();
 
   constructor() {
+    // Embedded in a column or a sheet that scrolls, the latest turn stays in view: when a turn is added, and when the
+    // stream grows while the run writes (a turn's text is drawn after the turn itself, so the growth is seen here).
+    afterRenderEffect((onCleanup) => {
+      const element = this.stream()?.nativeElement;
+      if (element === undefined || !this.embedded()) return;
+      if (typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => keepLastInView(element));
+      observer.observe(element);
+      onCleanup(() => observer.disconnect());
+    });
+    afterRenderEffect(() => {
+      const turns = this.entries();
+      const element = this.stream()?.nativeElement;
+      if (element === undefined || !this.embedded() || turns.length === 0) {
+        return;
+      }
+      keepLastInView(element);
+    });
+
     // A new draft from the host replaces the message box's text. The text waits there until it is sent.
     effect(() => {
       const draft = this.draft();

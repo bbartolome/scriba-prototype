@@ -708,3 +708,42 @@ describe('the writing view: the path of the URL', () => {
     }, LOAD_WAIT);
   });
 });
+
+describe('the assistant column on a computer', () => {
+  it('W27 the latest turn of the assistant is brought into view while the run writes', async () => {
+    const { doubles, providers } = setUp();
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    // The turns are the stream's articles: a scroll into view of one of them is recorded by its class.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.className);
+    };
+    try {
+      const harness = await renderRoute('/projects/b1/write', providers);
+      await vi.waitFor(() => {
+        expect(outlineOf(harness)).toHaveLength(2);
+      }, LOAD_WAIT);
+      await tick(harness);
+      scrolled.length = 0;
+
+      doubles.events.push({
+        module: 'agent-loop',
+        type: 'run-started',
+        data: { runId: 'r1', seq: 1 },
+      });
+      doubles.events.push({
+        module: 'agent-loop',
+        type: 'token-delta',
+        data: { runId: 'r1', seq: 2, text: 'Hel' },
+      });
+      await tick(harness);
+      expect(scrolled).toContain('turn');
+      expect(
+        rootOf(harness).querySelector('section.stream')?.lastElementChild
+          ?.className,
+      ).toBe('turn');
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+});

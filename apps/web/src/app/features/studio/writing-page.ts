@@ -93,6 +93,11 @@ function messageOf(error: unknown): string {
       top: 72px;
       min-width: 0;
     }
+    /* On a computer the assistant is a column that scrolls within the window's height, so the page does not. */
+    .writing:not(.phone) .assistant {
+      max-height: calc(100dvh - 88px);
+      overflow: auto;
+    }
     .outline ol {
       display: grid;
       gap: 4px;
@@ -253,6 +258,8 @@ function messageOf(error: unknown): string {
       }
       .writing:not(.phone) .assistant {
         position: static;
+        max-height: none;
+        overflow: visible;
       }
     }
     /*
