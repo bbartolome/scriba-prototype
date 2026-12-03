@@ -171,21 +171,48 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
         gap: 16px;
       }
 
-      ul {
+      .tree {
         flex: 1 1 12rem;
         min-width: 0;
+      }
+
+      ul {
         list-style: none;
         margin: 0;
         padding: 0;
       }
 
-      li {
-        padding: 4px 0;
+      /* A folder is a small label over its files; a file is a whole row, as a book is in Your books. */
+      .folder {
+        display: block;
+        padding-block: 16px 4px;
+        font: var(--mat-sys-label-large);
+        color: var(--mat-sys-on-surface-variant);
+        text-transform: capitalize;
       }
 
-      a {
-        display: inline-block;
-        min-height: 32px;
+      li.file {
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
+      }
+
+      ul a:not([matButton]) {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
+        padding-inline: 12px;
+        border-radius: 8px;
+        color: var(--mat-sys-on-surface);
+        text-decoration: none;
+      }
+
+      ul a:not([matButton]):hover {
+        background: var(--mat-sys-surface-container-high);
+      }
+
+      ul a[aria-current='page'] {
+        background: var(--mat-sys-secondary-container);
+        color: var(--mat-sys-on-secondary-container);
+        font-weight: 500;
       }
 
       .preview {
@@ -231,10 +258,9 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
           order: -1;
         }
 
-        a {
-          display: inline-flex;
-          align-items: center;
-          min-height: 44px;
+        ul a:not([matButton]) {
+          min-height: 48px;
+          font-size: 16px;
         }
       }
     `,
@@ -246,22 +272,28 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
       <p role="alert">{{ message }}</p>
     }
     <div class="layout">
-      <ul aria-label="Project files" tabindex="-1" #list>
-        @for (row of rows(); track row.path) {
-          <li [style.padding-left.rem]="row.depth * 0.75">
-            @if (row.kind === 'file') {
-              <a
-                [routerLink]="[]"
-                [queryParams]="{ path: row.path }"
-                [attr.aria-current]="row.path === selected() ? 'page' : null"
-                >{{ row.name }}</a
-              >
-            } @else {
-              <span>{{ row.name }}</span>
-            }
-          </li>
-        }
-      </ul>
+      <div class="tree">
+        <h3>All files</h3>
+        <ul aria-label="Project files" tabindex="-1" #list>
+          @for (row of rows(); track row.path) {
+            <li
+              [class.file]="row.kind === 'file'"
+              [style.padding-left.rem]="row.depth * 0.75"
+            >
+              @if (row.kind === 'file') {
+                <a
+                  [routerLink]="[]"
+                  [queryParams]="{ path: row.path }"
+                  [attr.aria-current]="row.path === selected() ? 'page' : null"
+                  >{{ row.name }}</a
+                >
+              } @else {
+                <span class="folder">{{ row.name }}</span>
+              }
+            </li>
+          }
+        </ul>
+      </div>
       <section
         class="preview"
         aria-label="Selected file"
