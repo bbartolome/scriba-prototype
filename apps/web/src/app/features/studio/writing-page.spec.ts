@@ -374,7 +374,8 @@ describe('the writing view: focus, the assistant and the suggestions', () => {
           'The assistant is not connected yet.',
         );
       }, LOAD_WAIT);
-      const setup = rootOf(harness).querySelector<HTMLAnchorElement>('p.warn a');
+      const setup =
+        rootOf(harness).querySelector<HTMLAnchorElement>('p.warn a');
       expect(setup?.textContent?.trim()).toBe('Set one up');
       expect(setup?.getAttribute('href')).toBe('/providers');
     },

@@ -296,33 +296,40 @@ describe('the project Home', () => {
     'PROVIDER_UNREACHABLE',
     'PROVIDER_UNAUTHORIZED',
     'PROVIDER_MODEL_NOT_FOUND',
-  ])('HP10 a provider that cannot answer (%s) makes step 1 the next step, and the other steps still say what they know', async (code) => {
-    const { doubles, providers } = bookDoubles();
-    seedBook(doubles, {
-      chapters: CHAPTERS,
-      connected: true,
-      conversations: 1,
-      pending: 2,
-    });
-    doubles.api.fail(
-      'GET',
-      EFFECTIVE_MODEL_PATH,
-      new ApiError(503, code, 'The provider did not answer.'),
-    );
-    const harness = await renderRoute('/projects/b1/home', providers);
-
-    await vi.waitFor(() => {
-      expect(stepsOf(harness)[0]?.detail).toBe(
-        'The assistant cannot answer until this works.',
+  ])(
+    'HP10 a provider that cannot answer (%s) makes step 1 the next step, and the other steps still say what they know',
+    async (code) => {
+      const { doubles, providers } = bookDoubles();
+      seedBook(doubles, {
+        chapters: CHAPTERS,
+        connected: true,
+        conversations: 1,
+        pending: 2,
+      });
+      doubles.api.fail(
+        'GET',
+        EFFECTIVE_MODEL_PATH,
+        new ApiError(503, code, 'The provider did not answer.'),
       );
-    }, LOAD_WAIT);
-    const steps = stepsOf(harness);
-    expect(steps[0]).toMatchObject({ done: false, next: true, href: '/providers' });
-    expect(steps.slice(1).some((step) => step.next)).toBe(false);
-    expect(alertOf(harness)).toBe('');
-    expect(steps[1]?.detail).toBe('150 words so far');
-    expect(steps[3]?.detail).toBe('2 waiting for you');
-  });
+      const harness = await renderRoute('/projects/b1/home', providers);
+
+      await vi.waitFor(() => {
+        expect(stepsOf(harness)[0]?.detail).toBe(
+          'The assistant cannot answer until this works.',
+        );
+      }, LOAD_WAIT);
+      const steps = stepsOf(harness);
+      expect(steps[0]).toMatchObject({
+        done: false,
+        next: true,
+        href: '/providers',
+      });
+      expect(steps.slice(1).some((step) => step.next)).toBe(false);
+      expect(alertOf(harness)).toBe('');
+      expect(steps[1]?.detail).toBe('150 words so far');
+      expect(steps[3]?.detail).toBe('2 waiting for you');
+    },
+  );
 
   it('HP11 while the assistant check is pending, the rest of the page is usable and nothing is highlighted', async () => {
     const { doubles, book, providers } = bookDoubles();
@@ -344,9 +351,9 @@ describe('the project Home', () => {
     expect(pending.some((step) => step.next)).toBe(false);
     expect(alertOf(harness)).toBe('');
     expect(
-      rootOf(harness).querySelector<HTMLAnchorElement>('a.solid')?.getAttribute(
-        'href',
-      ),
+      rootOf(harness)
+        .querySelector<HTMLAnchorElement>('a.solid')
+        ?.getAttribute('href'),
     ).toBe('/projects/b1/write');
 
     book.releaseRoute(EFFECTIVE_MODEL_PATH, {
