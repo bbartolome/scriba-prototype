@@ -288,9 +288,12 @@ function messageOf(error: unknown): string {
       max-width: none;
       padding: 8px 12px 96px;
     }
-    .writing.phone .outline h2,
-    .writing.phone .outline .muted {
+    .writing.phone .outline h2 {
       flex: none;
+    }
+    /* The empty-book note takes the strip's width, so its sentence wraps instead of running off the screen. */
+    .writing.phone .outline .muted {
+      flex: 100%;
     }
     .writing.phone .chapter small,
     .writing.phone .chapter .num {
@@ -356,7 +359,7 @@ function messageOf(error: unknown): string {
           @if (projectLinks(); as links) {
             <p class="muted">
               No chapters yet. The assistant can write the first one; accept it
-              in <a [routerLink]="links.review">Review</a>.
+              in <a class="link" [routerLink]="links.review">Review</a>.
             </p>
           }
         }

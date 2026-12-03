@@ -144,6 +144,9 @@ function readyValue<T>(state: ReadState<T>): T | undefined {
     .empty p {
       margin: 0;
     }
+    .empty a {
+      color: var(--mat-sys-primary);
+    }
     .pill {
       display: inline-flex;
       align-items: center;
