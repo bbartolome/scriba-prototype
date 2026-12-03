@@ -5,6 +5,7 @@ import { EFFECTIVE_MODEL_PATH } from './providers-copies';
 import { restoreMatchMedia } from './testing/match-media';
 import {
   type FrameFixture,
+  openGoAnywhere,
   renderFrame,
   respondBook,
   respondConnected,
@@ -49,9 +50,13 @@ function gearOf(frame: FrameFixture): HTMLButtonElement {
   return gear;
 }
 
-/** Opens the menu by its gear, and waits for the overlay to render. */
+/**
+ * Opens the menu by its gear, and waits for the panel to render. The panel is a deferred block, so its code
+ * loads on the first open.
+ */
 async function openMenu(frame: FrameFixture): Promise<void> {
   gearOf(frame).click();
+  await vi.waitFor(() => expect(menuOf()).not.toBeNull(), LOAD_WAIT);
   await frame.settle();
 }
 
@@ -214,16 +219,12 @@ describe('studio setup menu: the assistant dot', () => {
         ),
     ],
     [
-      'the provider is unreachable',
+      'the provider times out',
       (doubles) =>
         doubles.api.fail(
           'GET',
           EFFECTIVE_MODEL_PATH,
-          new ApiError(
-            502,
-            'PROVIDER_UNREACHABLE',
-            'The provider did not answer.',
-          ),
+          new ApiError(504, 'PROVIDER_TIMEOUT', 'The provider timed out.'),
         ),
     ],
   ])('M9 claims no dot while %s', async (_case, answer) => {
@@ -233,6 +234,32 @@ describe('studio setup menu: the assistant dot', () => {
     expect(gearOf(frame).querySelector('.dot')).toBeNull();
     expect(gearOf(frame).hasAttribute('aria-describedby')).toBe(false);
   });
+
+  it.each<string>([
+    'PROVIDER_NOT_CONFIGURED',
+    'PROVIDER_UNREACHABLE',
+    'PROVIDER_UNAUTHORIZED',
+    'PROVIDER_MODEL_NOT_FOUND',
+  ])(
+    'M8b a fresh library whose provider answers %s shows the dot',
+    async (code) => {
+      const frame = await renderWith((doubles) =>
+        doubles.api.fail(
+          'GET',
+          EFFECTIVE_MODEL_PATH,
+          new ApiError(
+            code === 'PROVIDER_NOT_CONFIGURED' ? 409 : 502,
+            code,
+            'The provider did not answer.',
+          ),
+        ),
+      );
+      await frame.settle();
+
+      expect(gearOf(frame).querySelector('.dot')).not.toBeNull();
+      expect(document.getElementById('studio-setup-status')).not.toBeNull();
+    },
+  );
 
   it('M10 the readiness is read again on each navigation, so a dot clears once the assistant connects', async () => {
     const doubles = createShellTestDoubles();
@@ -275,5 +302,70 @@ describe('studio setup menu: the assistant dot', () => {
     const frame = await renderFrame(doubles, 390, 844);
     await frame.settle();
     expect(gearOf(frame).querySelector('.dot')).not.toBeNull();
+  });
+});
+
+describe('studio setup menu: state and closing', () => {
+  it('M13 opening the menu reads the readiness again, so a connected assistant clears the dot', async () => {
+    const frame = await renderWith(respondNotConnected);
+    await frame.settle();
+    expect(gearOf(frame).querySelector('.dot')).not.toBeNull();
+    const reads = (): number =>
+      frame.doubles.api.requests.filter(
+        (request) => request.path === EFFECTIVE_MODEL_PATH,
+      ).length;
+    const before = reads();
+
+    respondConnected(frame.doubles);
+    await openMenu(frame);
+
+    expect(reads()).toBe(before + 1);
+    expect(gearOf(frame).querySelector('.dot')).toBeNull();
+  });
+
+  it('M14 the option for the open page is marked aria-current, and no other', async () => {
+    const frame = await renderWith(respondConnected);
+    await frame.router.navigateByUrl('/tools');
+    await vi.waitFor(() => expect(frame.router.url).toBe('/tools'), LOAD_WAIT);
+    await frame.settle();
+
+    await openMenu(frame);
+
+    const marked = itemsOf().filter(
+      (item) => item.getAttribute('aria-current') === 'page',
+    );
+    expect(
+      marked.map((item) => item.querySelector('.label')?.textContent),
+    ).toEqual(['Writing tools']);
+  });
+
+  it('M15 navigating away closes the menu', async () => {
+    const frame = await renderWith(respondConnected);
+    await openMenu(frame);
+
+    await frame.router.navigateByUrl('/about');
+
+    await vi.waitFor(() => expect(menuOf()).toBeNull());
+    expect(gearOf(frame).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('M16 opening the Go anywhere palette closes the menu', async () => {
+    const frame = await renderWith(respondConnected);
+    await openMenu(frame);
+
+    await openGoAnywhere();
+
+    expect(menuOf()).toBeNull();
+    expect(gearOf(frame).getAttribute('aria-expanded')).toBe('false');
+    const field = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    );
+    if (!field) throw new Error('no palette field');
+    press(field, { key: 'Escape', keyCode: 27 });
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('[role="dialog"][aria-label="Go anywhere"]'),
+      ).toBeNull(),
+    );
   });
 });
