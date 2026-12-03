@@ -359,7 +359,7 @@ describe('FilesPage', () => {
     await frame.router.navigateByUrl('/tools');
     await frame.settle();
 
-    openGoAnywhere();
+    await openGoAnywhere();
     const field = document.querySelector<HTMLInputElement>(
       'input[role="combobox"]',
     );

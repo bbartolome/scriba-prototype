@@ -270,7 +270,7 @@ describe('graph list page', () => {
     expect(rowOf(root, 'broken')).toBeDefined();
 
     // The open book's Story maps place is in the Go anywhere palette.
-    openGoAnywhere();
+    await openGoAnywhere();
     expect(paletteLabels()).toContain('Story maps');
 
     const labels = Array.from(root.querySelectorAll('button')).map((button) =>

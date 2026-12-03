@@ -1,12 +1,18 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
-import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import {
+  Component,
+  computed,
+  inject,
+  Injector,
+  viewChild,
+} from '@angular/core';
+import type { MatDialogRef } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { Router, RouterLink } from '@angular/router';
 import { ActiveBook } from './active-book';
 import { ConnectionStatus } from './connection-status';
 import { DeviceClassService } from './device-class';
-import { GoAnywhere } from './go-anywhere';
+import type { GoAnywhere } from './go-anywhere';
 import { PlacesService, type Place } from './places';
 import { StudioMenu } from './studio-menu';
 
@@ -171,8 +177,9 @@ function isEditable(target: EventTarget | null): boolean {
 })
 export class AppFrame {
   private readonly devices = inject(DeviceClassService);
-  private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
   private readonly places = inject(PlacesService);
+  private readonly studio = viewChild.required(StudioMenu);
   private readonly router = inject(Router);
   private readonly book = inject(ActiveBook);
   private readonly document = inject(DOCUMENT);
@@ -187,25 +194,33 @@ export class AppFrame {
 
   /** The open palette, while one is open. */
   private palette: MatDialogRef<GoAnywhere> | undefined;
+  /** True while the palette's code loads, so a second press does not open a second palette. */
+  private opening = false;
 
-  /** Opens the palette, unless it is open already. */
-  protected openGoAnywhere(): void {
-    if (this.palette !== undefined) return;
-    const ref = this.dialog.open(GoAnywhere, {
-      autoFocus: false,
-      restoreFocus: true,
-      ariaLabel: 'Go anywhere',
-      width: 'min(560px, calc(100vw - 24px))',
-      maxWidth: 'calc(100vw - 24px)',
-      position: { top: '72px' },
-    });
-    this.palette = ref;
-    ref.afterClosed().subscribe(() => {
-      this.palette = undefined;
-    });
+  /**
+   * Opens the palette, unless it is open or still opening. The studio menu closes first, so focus is back
+   * on the gear for the palette to restore when it closes. The palette's code loads on this first use.
+   */
+  protected async openGoAnywhere(): Promise<void> {
+    if (this.palette !== undefined || this.opening) return;
+    this.opening = true;
+    try {
+      this.studio().close();
+      const { openPalette } = await import('./go-anywhere-opener');
+      const ref = openPalette(this.injector);
+      this.palette = ref;
+      ref.afterClosed().subscribe(() => {
+        this.palette = undefined;
+      });
+    } finally {
+      this.opening = false;
+    }
   }
 
   protected onKeydown(event: KeyboardEvent): void {
+    // A key that a field or an editor already used is not a shortcut. CodeMirror's Ctrl+K deletes to the
+    // end of the line and calls preventDefault, so the palette must not open as well.
+    if (event.defaultPrevented) return;
     if (
       event.key.toLowerCase() === 'k' &&
       (event.ctrlKey || event.metaKey) &&
@@ -213,7 +228,7 @@ export class AppFrame {
       !event.shiftKey
     ) {
       event.preventDefault();
-      this.openGoAnywhere();
+      void this.openGoAnywhere();
       return;
     }
     this.placeShortcut(event);

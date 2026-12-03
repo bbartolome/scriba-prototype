@@ -248,12 +248,11 @@ describe('ManuscriptPage', () => {
   it('T1 the book places include Arrange and export the book, which is the manuscript, at 390 by 844', async () => {
     doubles.api.respond('GET', ACTIVE, { active: 'p1' });
     doubles.api.respond('GET', MANUSCRIPT_PATH, VIEW_1);
-    const { fixture } = await renderApp('/projects/p1/manuscript', 390, 844);
+    await renderApp('/projects/p1/manuscript', 390, 844);
 
-    await until(fixture, () => {
-      openGoAnywhere();
-      expect(paletteLabels()).toContain('Arrange and export the book');
-    });
+    // The palette loads on its first open, and then lists the route's project places.
+    await openGoAnywhere();
+    expect(paletteLabels()).toContain('Arrange and export the book');
   });
 
   it('T2 the totals, order source, warnings, badge, links and headings show in the order of the layout', async () => {

@@ -217,6 +217,43 @@ describe('app frame: Alt+[ and Alt+] move between the places', () => {
   });
 });
 
+/** The palette is a dialog in the document body, outside the fixture. */
+function paletteOf(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    '[role="dialog"][aria-label="Go anywhere"]',
+  );
+}
+
+describe('app frame: keys an editor already used', () => {
+  it('F13 a Ctrl+K that a field or editor already handled does not open the palette', async () => {
+    const doubles = createShellTestDoubles();
+    respondNoBook(doubles);
+    const frame = await renderFrame(doubles, 1280, 800);
+
+    // CodeMirror takes Ctrl+K (it deletes to the end of the line) and calls preventDefault before the
+    // event reaches the document, where the frame listens.
+    const editor = document.createElement('div');
+    editor.setAttribute('contenteditable', 'true');
+    editor.addEventListener('keydown', (event) => event.preventDefault());
+    frame.fixture.nativeElement.append(editor);
+    const handled = press(editor, { key: 'k', ctrlKey: true });
+    expect(handled.defaultPrevented).toBe(true);
+    await new Promise((done) => setTimeout(done, 50));
+    await frame.settle();
+    expect(paletteOf()).toBeNull();
+
+    // The same key, not handled before, opens the palette.
+    press(document, { key: 'k', ctrlKey: true });
+    await vi.waitFor(() => expect(paletteOf()).not.toBeNull(), LOAD_WAIT);
+    const field = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    );
+    if (!field) throw new Error('no palette field');
+    press(field, { key: 'Escape', keyCode: 27 });
+    await vi.waitFor(() => expect(paletteOf()).toBeNull());
+  });
+});
+
 describe('app frame: device classes', () => {
   it('F12 the frame keeps one top bar when the device changes', async () => {
     const doubles = createShellTestDoubles();
