@@ -30,6 +30,14 @@ import { maskedKey, TEXTS } from './providers-texts';
   ],
   providers: [ProvidersStore],
   styles: `
+    button {
+      min-height: 44px;
+    }
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     :host {
       display: block;
       min-width: 0;
@@ -155,7 +163,7 @@ import { maskedKey, TEXTS } from './providers-texts';
     } @else if (
       store.providers() !== undefined && store.appDefault() !== undefined
     ) {
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.appDefaultLabel }}</mat-label>
         <select
           matNativeControl

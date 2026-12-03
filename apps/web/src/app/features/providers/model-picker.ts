@@ -20,6 +20,11 @@ export type ModelListState =
   selector: 'app-model-picker',
   imports: [MatButton, MatFormField, MatLabel, MatInput],
   styles: `
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     .note {
       margin: 0.25rem 0;
     }
@@ -27,7 +32,7 @@ export type ModelListState =
   template: `
     @switch (state().state) {
       @case ('ready') {
-        <mat-form-field>
+        <mat-form-field class="field" subscriptSizing="dynamic">
           <mat-label>{{ texts.modelLabel }}</mat-label>
           <select
             matNativeControl
@@ -53,7 +58,7 @@ export type ModelListState =
         <p class="note">{{ texts.autoNote }}</p>
       }
       @case ('loading') {
-        <mat-form-field>
+        <mat-form-field class="field" subscriptSizing="dynamic">
           <mat-label>{{ texts.modelLabel }}</mat-label>
           <select matNativeControl name="model" aria-label="Model" disabled>
             <option value="">{{ texts.loadingModels }}</option>
@@ -61,7 +66,7 @@ export type ModelListState =
         </mat-form-field>
       }
       @default {
-        <mat-form-field>
+        <mat-form-field class="field" subscriptSizing="dynamic">
           <mat-label>{{ texts.modelLabel }}</mat-label>
           <input
             matInput

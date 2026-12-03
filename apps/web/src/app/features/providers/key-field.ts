@@ -38,6 +38,14 @@ let nextNoteId = 0;
     MatInput,
   ],
   styles: `
+    button {
+      min-height: 44px;
+    }
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     .key-state {
       display: flex;
       flex-wrap: wrap;
@@ -69,7 +77,7 @@ let nextNoteId = 0;
       </div>
     }
     @if (!keySet() || replacing()) {
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.keyLabel }}</mat-label>
         <input
           matInput

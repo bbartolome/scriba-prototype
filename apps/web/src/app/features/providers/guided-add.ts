@@ -93,6 +93,14 @@ export function cardAbout(presetId: string): string {
     KeyField,
   ],
   styles: `
+    button {
+      min-height: 44px;
+    }
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     :host {
       display: block;
       min-width: 0;
@@ -196,7 +204,7 @@ export function cardAbout(presetId: string): string {
       }
       @case ('connect') {
         @if (isAnother()) {
-          <mat-form-field>
+          <mat-form-field class="field" subscriptSizing="dynamic">
             <mat-label>{{ texts.nameLabel }}</mat-label>
             <input
               matInput
@@ -212,7 +220,7 @@ export function cardAbout(presetId: string): string {
             }
           </mat-form-field>
         }
-        <mat-form-field>
+        <mat-form-field class="field" subscriptSizing="dynamic">
           <mat-label>{{ texts.baseUrlLabel }}</mat-label>
           <input
             matInput
@@ -276,7 +284,7 @@ export function cardAbout(presetId: string): string {
         </div>
       }
       @case ('model') {
-        <mat-form-field>
+        <mat-form-field class="field" subscriptSizing="dynamic">
           <mat-label>{{ texts.modelNameLabel }}</mat-label>
           <input
             matInput

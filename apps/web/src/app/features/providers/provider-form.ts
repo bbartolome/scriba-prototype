@@ -71,6 +71,14 @@ import {
     ConnectionTestResultView,
   ],
   styles: `
+    button {
+      min-height: 44px;
+    }
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     :host {
       display: block;
       min-width: 0;
@@ -103,7 +111,7 @@ import {
   template: `
     <form class="provider-form" (submit)="$event.preventDefault()">
       <h3 #heading tabindex="-1">{{ headingText() }}</h3>
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.baseUrlLabel }}</mat-label>
         <input
           matInput

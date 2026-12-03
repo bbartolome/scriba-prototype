@@ -32,6 +32,11 @@ import { failureMessage } from './providers-store';
   selector: 'app-project-model-panel',
   imports: [MatButton, MatFormField, MatHint, MatLabel, MatInput],
   styles: `
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     :host {
       display: block;
       min-width: 0;
@@ -73,7 +78,7 @@ import { failureMessage } from './providers-store';
       }
       @if (providers(); as list) {
         <div class="form-row">
-          <mat-form-field>
+          <mat-form-field class="field" subscriptSizing="dynamic">
             <mat-label>{{ texts.projectProviderLabel }}</mat-label>
             <select
               matNativeControl
@@ -94,7 +99,7 @@ import { failureMessage } from './providers-store';
               }
             </select>
           </mat-form-field>
-          <mat-form-field>
+          <mat-form-field class="field" subscriptSizing="dynamic">
             <mat-label>{{ texts.projectModelLabel }}</mat-label>
             <input
               matInput

@@ -26,14 +26,19 @@ import { TEXTS } from './providers-texts';
     MatInput,
   ],
   styles: `
+    .field {
+      display: block;
+      width: 100%;
+      max-width: 40rem;
+    }
     :host {
       display: block;
       min-width: 0;
     }
     summary {
-      min-height: 44px;
       display: flex;
       align-items: center;
+      min-height: 44px;
       color: var(--mat-sys-primary);
       cursor: pointer;
     }
@@ -45,7 +50,7 @@ import { TEXTS } from './providers-texts';
   template: `
     <details [open]="hasProblem()">
       <summary>{{ texts.advancedHeading }}</summary>
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.temperatureLabel }}</mat-label>
         <input
           matInput
@@ -60,7 +65,7 @@ import { TEXTS } from './providers-texts';
           <mat-error>{{ message }}</mat-error>
         }
       </mat-form-field>
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.contextLabel }}</mat-label>
         <input
           matInput
@@ -77,7 +82,7 @@ import { TEXTS } from './providers-texts';
       @if (contextNote(); as note) {
         <p class="note">{{ note }}</p>
       }
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.maxTokensLabel }}</mat-label>
         <input
           matInput
@@ -91,7 +96,7 @@ import { TEXTS } from './providers-texts';
           <mat-error>{{ message }}</mat-error>
         }
       </mat-form-field>
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.timeoutLabel }}</mat-label>
         <input
           matInput
@@ -105,7 +110,7 @@ import { TEXTS } from './providers-texts';
           <mat-error>{{ message }}</mat-error>
         }
       </mat-form-field>
-      <mat-form-field>
+      <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.retriesLabel }}</mat-label>
         <input
           matInput

@@ -102,6 +102,9 @@ function notConnectedDetail(code: NotConnectedCode): string {
   selector: 'app-assistant-status',
   imports: [MatButton],
   styles: `
+    button {
+      min-height: 44px;
+    }
     :host {
       display: block;
       min-width: 0;
