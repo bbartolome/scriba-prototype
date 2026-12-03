@@ -212,81 +212,86 @@ function messageOf(error: unknown): string {
       z-index: 29;
       background: #0006;
     }
-    /* Phone: one column; chapters as a row of chips; the assistant as a sheet. */
-    @media (max-width: 599px) {
-      .writing,
-      .writing.focus {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
-        max-width: none;
-        padding: 8px 12px 96px;
-      }
-      .outline {
-        position: static;
-        display: flex;
-        min-width: 0;
-        max-width: 100%;
-        overflow-x: auto;
-        gap: 8px;
-        padding-bottom: 4px;
-      }
-      .outline h2,
-      .outline .muted {
-        flex: none;
-      }
-      .outline ol {
-        display: flex;
-        gap: 8px;
-        flex: none;
-      }
-      .chapter {
-        display: block;
-        flex: none;
-        white-space: nowrap;
-        padding: 10px 16px;
-        border: 1px solid var(--mat-sys-outline-variant);
-        border-radius: 999px;
-      }
-      .chapter small,
-      .chapter .num {
-        display: none;
-      }
-      .page {
-        font-size: 18px;
-      }
-      .assistant {
-        position: fixed;
-        inset-inline: 0;
-        top: auto;
-        bottom: 0;
-        z-index: 30;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        box-sizing: border-box;
-        max-height: 88dvh;
-        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-        border-radius: 20px 20px 0 0;
-        background: var(--mat-sys-surface-container-high);
-        /* The embedded chat's composer takes the sheet's colour, so it does not show as a second panel. */
-        --chat-composer-surface: var(--mat-sys-surface-container-high);
-        box-shadow: 0 -8px 30px #0005;
-        overflow: auto;
-        overscroll-behavior: contain;
-      }
-      .ask {
-        position: fixed;
-        right: 16px;
-        bottom: calc(16px + env(safe-area-inset-bottom));
-        z-index: 20;
-        background: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        box-shadow: 0 6px 20px #0005;
-      }
+    /*
+     * Phone: one column; chapters as a row of chips; the assistant as a sheet. The rules follow the device
+     * class (the phone class the template sets), not the width, so a landscape phone gets the sheet too.
+     */
+    .writing.phone,
+    .writing.phone.focus {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      max-width: none;
+      padding: 8px 12px 96px;
+    }
+    .writing.phone .outline {
+      position: static;
+      display: flex;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      gap: 8px;
+      padding-bottom: 4px;
+    }
+    .writing.phone .outline h2,
+    .writing.phone .outline .muted {
+      flex: none;
+    }
+    .writing.phone .outline ol {
+      display: flex;
+      gap: 8px;
+      flex: none;
+    }
+    .writing.phone .chapter {
+      display: block;
+      flex: none;
+      white-space: nowrap;
+      padding: 10px 16px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 999px;
+    }
+    .writing.phone .chapter small,
+    .writing.phone .chapter .num {
+      display: none;
+    }
+    .writing.phone .page {
+      font-size: 18px;
+    }
+    .writing.phone .assistant {
+      position: fixed;
+      inset-inline: 0;
+      top: auto;
+      bottom: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-sizing: border-box;
+      max-height: 88dvh;
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      border-radius: 20px 20px 0 0;
+      background: var(--mat-sys-surface-container-high);
+      /* The embedded chat's composer takes the sheet's colour, so it does not show as a second panel. */
+      --chat-composer-surface: var(--mat-sys-surface-container-high);
+      box-shadow: 0 -8px 30px #0005;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .writing.phone .ask {
+      position: fixed;
+      right: 16px;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      z-index: 20;
+      background: var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary);
+      box-shadow: 0 6px 20px #0005;
     }
   `,
   template: `
-    <div class="writing" [class.focus]="focus() && !phone()">
+    <div
+      class="writing"
+      [class.focus]="focus() && !phone()"
+      [class.phone]="phone()"
+    >
       <nav class="outline" aria-label="Chapters" [hidden]="focus() && !phone()">
         @if (manuscript().status === 'loading') {
           <app-skeleton />

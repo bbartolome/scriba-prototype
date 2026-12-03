@@ -186,3 +186,59 @@ test('SHL-26 phone: Home, the writing view and the assistant sheet at 390 by 844
 
   expect(errors).toEqual([]);
 });
+
+/** Whether the element at the centre of `locator` is `locator` or inside it: nothing covers it. */
+async function isUncovered(locator: Locator): Promise<boolean> {
+  return locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    return top !== null && element.contains(top);
+  });
+}
+
+test.describe('a landscape phone (844 by 390, touch)', () => {
+  test.use({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  // The landscape phone is a phone by its device class, so the sheet is the phone's sheet: it is in view,
+  // nothing covers its Close button, and Escape closes it. Unit line: SHL-26 item 1 (writing-page W14a).
+  test('the assistant sheet opens in view on a landscape phone, and Escape closes it', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await seed(join(process.env.SCRIBA_E2E_LIBRARY!, PROJECT));
+    await signIn(page);
+    await activate(page);
+
+    const continueWriting = page.getByRole('link', {
+      name: 'Continue writing',
+      exact: true,
+    });
+    await expectReachable(continueWriting);
+    await continueWriting.click();
+    await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/write$`));
+    await expect(
+      page.getByText('Reading only on a phone. Edit on a tablet or computer.'),
+    ).toBeVisible();
+
+    const ask = page.getByRole('button', { name: 'Ask', exact: true });
+    await expectReachable(ask);
+    await ask.click();
+
+    const sheet = page.getByRole('dialog', { name: 'Assistant', exact: true });
+    await expect(sheet).toBeVisible();
+    const close = sheet.getByRole('button', { name: 'Close', exact: true });
+    await expectReachable(close);
+    expect(await isUncovered(close)).toBe(true);
+    await expectNoSidewaysScroll(page);
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+});

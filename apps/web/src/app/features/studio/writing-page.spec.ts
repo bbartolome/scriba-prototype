@@ -416,6 +416,23 @@ describe('the writing view on a phone', () => {
     stubMatchMedia(390, 844);
   });
 
+  it('W14a a landscape phone (844 by 390) is a phone: the phone class follows the device class, not the width', async () => {
+    restoreMatchMedia();
+    stubMatchMedia(844, 390);
+    const { providers } = setUp();
+    const harness = await renderRoute('/projects/b1/write', providers);
+    await vi.waitFor(() => {
+      expect(outlineOf(harness)).toHaveLength(2);
+    }, LOAD_WAIT);
+    await tick(harness);
+
+    expect(rootOf(harness).querySelector('.writing')?.classList).toContain(
+      'phone',
+    );
+    expect(buttonNamed(rootOf(harness), 'Ask')).toBeDefined();
+    expect(assistantOf(harness).hasAttribute('hidden')).toBe(true);
+  });
+
   it('W14 the chapters are chips with the current one marked, reading is the only mode, and the assistant is closed', async () => {
     const { providers } = setUp();
     const harness = await renderRoute('/projects/b1/write', providers);
