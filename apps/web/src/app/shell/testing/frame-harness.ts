@@ -61,10 +61,10 @@ export function respondNotConnected(doubles: ShellTestDoubles): void {
 }
 
 /**
- * Opens the Go anywhere palette with Ctrl+K, as a keyboard user does. The dialog opens in the keydown; the
- * tick renders its list, which is attached to the ApplicationRef, so the palette can be read at once.
+ * Opens the Go anywhere palette with Ctrl+K, as a keyboard user does, and waits until it is rendered. The
+ * palette's code loads on this first use, so the wait is needed.
  */
-export function openGoAnywhere(): void {
+export async function openGoAnywhere(): Promise<void> {
   document.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: 'k',
@@ -73,7 +73,24 @@ export function openGoAnywhere(): void {
       cancelable: true,
     }),
   );
-  TestBed.inject(ApplicationRef).tick();
+  await waitForPalette();
+}
+
+/**
+ * Waits until the Go anywhere palette is in the document. The palette's code loads on the first open, and
+ * each turn renders the overlays attached to the ApplicationRef, so the loop ticks while it waits.
+ */
+export async function waitForPalette(): Promise<void> {
+  const deadline = Date.now() + 5000;
+  while (
+    document.querySelector('[role="dialog"][aria-label="Go anywhere"]') === null
+  ) {
+    if (Date.now() > deadline) {
+      throw new Error('the Go anywhere palette did not open');
+    }
+    await new Promise((done) => setTimeout(done, 10));
+    TestBed.inject(ApplicationRef).tick();
+  }
 }
 
 /**

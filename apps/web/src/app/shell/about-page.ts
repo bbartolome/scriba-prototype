@@ -8,6 +8,12 @@ import { AboutPanel } from './about-panel';
 @Component({
   selector: 'app-about-page',
   imports: [AboutPanel],
+  styles: `
+    :host {
+      display: block;
+      padding: 16px;
+    }
+  `,
   template: `
     <h2>About and shortcuts</h2>
     <app-about-panel />

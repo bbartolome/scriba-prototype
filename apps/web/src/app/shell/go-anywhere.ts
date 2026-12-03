@@ -5,6 +5,7 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -102,7 +103,7 @@ function optionId(index: number): string {
       autocapitalize="off"
       spellcheck="false"
       aria-autocomplete="list"
-      aria-controls="go-anywhere-list"
+      [attr.aria-controls]="matches().length > 0 ? 'go-anywhere-list' : null"
       [attr.aria-expanded]="matches().length > 0"
       [attr.aria-activedescendant]="
         matches().length > 0 ? optionId(active()) : null
@@ -119,8 +120,9 @@ function optionId(index: number): string {
             class="option"
             [id]="optionId(i)"
             [attr.aria-selected]="i === active()"
+            [attr.aria-current]="isCurrent(place) ? 'page' : null"
             (click)="go(place)"
-            (mouseenter)="active.set(i)"
+            (mousemove)="active.set(i)"
           >
             <mat-icon aria-hidden="true">{{ place.icon }}</mat-icon>
             <span>{{ place.label }}</span>
@@ -141,10 +143,14 @@ export class GoAnywhere {
     viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   protected readonly query = signal('');
-  protected readonly active = signal(0);
   protected readonly matches = computed<Place[]>(() =>
     filterPlaces(this.places.all(), this.query()),
   );
+  /** The highlighted place's index. It goes back to the first place whenever the matches change. */
+  protected readonly active = linkedSignal({
+    source: this.matches,
+    computation: () => 0,
+  });
 
   protected readonly optionId = optionId;
 
@@ -156,7 +162,6 @@ export class GoAnywhere {
 
   protected onInput(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
-    this.active.set(0);
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -167,6 +172,7 @@ export class GoAnywhere {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       this.active.update((index) => (index + step + count) % count);
+      this.scrollActiveIntoView();
     } else if (event.key === 'Enter') {
       const place = this.matches()[this.active()];
       if (place === undefined) return;
@@ -179,6 +185,18 @@ export class GoAnywhere {
   protected go(place: Place): void {
     this.ref.close();
     void this.router.navigateByUrl(place.href);
+  }
+
+  /** Whether a place is the page that is open now. Its option is marked with aria-current. */
+  protected isCurrent(place: Place): boolean {
+    return place.href === this.router.url.split(/[?#]/)[0];
+  }
+
+  /** Brings the highlighted option into the list's view, so a place below the fold can be reached. */
+  private scrollActiveIntoView(): void {
+    this.document
+      .getElementById(optionId(this.active()))
+      ?.scrollIntoView({ block: 'nearest' });
   }
 
   private isCoarsePointer(): boolean {

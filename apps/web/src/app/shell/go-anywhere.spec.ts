@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EXTRA_PLACES, type Place } from './places';
 import { restoreMatchMedia } from './testing/match-media';
 import {
@@ -9,8 +9,17 @@ import {
   respondBook,
   respondConnected,
   respondNoBook,
+  waitForPalette,
 } from './testing/frame-harness';
 import { createShellTestDoubles } from './testing/test-doubles';
+
+/** jsdom has no scrollIntoView. The palette's scroll on each keyboard move is recorded here. */
+const scroll = vi.fn();
+
+beforeEach(() => {
+  scroll.mockClear();
+  Element.prototype.scrollIntoView = scroll;
+});
 
 afterEach(() => {
   restoreMatchMedia();
@@ -68,12 +77,13 @@ function escape(target: EventTarget): void {
   press(target, { key: 'Escape', keyCode: 27 });
 }
 
-/** Opens the palette with Ctrl+K, and waits for it to render. */
+/** Opens the palette with Ctrl+K, and waits for it to render (its code loads on the first open). */
 async function openWithShortcut(
   frame: FrameFixture,
   init: KeyboardEventInit = { ctrlKey: true },
 ): Promise<void> {
   press(document, { key: 'k', ...init });
+  await waitForPalette();
   await frame.settle();
 }
 
@@ -93,6 +103,7 @@ describe('go anywhere: opening and closing', () => {
     const frame = await renderFrame(doubles, 1280, 800);
 
     const event = press(document, { key: 'k', ctrlKey: true });
+    await waitForPalette();
     await frame.settle();
     expect(event.defaultPrevented).toBe(true);
     expect(paletteOf()).not.toBeNull();
@@ -142,6 +153,7 @@ describe('go anywhere: opening and closing', () => {
     if (!button) throw new Error('no search button');
     button.focus();
     button.click();
+    await waitForPalette();
     await frame.settle();
     expect(paletteOf()).not.toBeNull();
 
@@ -336,5 +348,90 @@ describe('go anywhere: the extension point', () => {
     await frame.settle();
 
     expect(labelsOf()).toContain('Chapter: Late');
+  });
+});
+
+describe('go anywhere: the highlight, the scroll and the ARIA', () => {
+  it('G15 the highlighted option is scrolled into view on each keyboard move, and not on a pointer move', async () => {
+    const doubles = createShellTestDoubles();
+    respondNoBook(doubles);
+    const frame = await renderFrame(doubles, 390, 844);
+    await openWithShortcut(frame);
+    const labels = labelsOf();
+    scroll.mockClear();
+
+    press(fieldOf(), { key: 'ArrowDown' });
+    await frame.settle();
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+
+    scroll.mockClear();
+    optionsOf()[3]?.dispatchEvent(
+      new MouseEvent('mousemove', { bubbles: true }),
+    );
+    await frame.settle();
+    expect(selectedLabel()).toBe(labels[3]);
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it('G16 mouseenter does not move the highlight; only a mousemove does', async () => {
+    const doubles = createShellTestDoubles();
+    respondNoBook(doubles);
+    const frame = await renderFrame(doubles, 1280, 800);
+    await openWithShortcut(frame);
+    const before = selectedLabel();
+
+    optionsOf()[2]?.dispatchEvent(
+      new MouseEvent('mouseenter', { bubbles: true }),
+    );
+    await frame.settle();
+
+    expect(selectedLabel()).toBe(before);
+  });
+
+  it('G17 the highlight goes back to the first match when the matches change, and aria-controls names a list only when there is one', async () => {
+    const doubles = createShellTestDoubles();
+    respondNoBook(doubles);
+    const frame = await renderFrame(doubles, 1280, 800);
+    await openWithShortcut(frame);
+    press(fieldOf(), { key: 'ArrowDown' });
+    press(fieldOf(), { key: 'ArrowDown' });
+    await frame.settle();
+    expect(selectedLabel()).toBe(labelsOf()[2]);
+
+    fieldOf().value = 'a';
+    fieldOf().dispatchEvent(new Event('input'));
+    await frame.settle();
+    expect(selectedLabel()).toBe(labelsOf()[0]);
+    const controls = fieldOf().getAttribute('aria-controls');
+    expect(controls).not.toBeNull();
+    expect(document.getElementById(controls ?? '')).not.toBeNull();
+
+    fieldOf().value = 'zzz';
+    fieldOf().dispatchEvent(new Event('input'));
+    await frame.settle();
+    expect(fieldOf().hasAttribute('aria-controls')).toBe(false);
+    expect(fieldOf().hasAttribute('aria-activedescendant')).toBe(false);
+  });
+
+  it('G18 the option for the open page is marked aria-current, and no other', async () => {
+    const doubles = createShellTestDoubles();
+    respondNoBook(doubles);
+    const frame = await renderFrame(doubles, 1280, 800);
+    await frame.router.navigateByUrl('/settings');
+    await vi.waitFor(
+      () => expect(frame.router.url).toBe('/settings'),
+      LOAD_WAIT,
+    );
+    await frame.settle();
+
+    await openWithShortcut(frame);
+
+    const marked = optionsOf().filter(
+      (option) => option.getAttribute('aria-current') === 'page',
+    );
+    expect(
+      marked.map((option) => option.querySelector('span')?.textContent?.trim()),
+    ).toEqual(['Settings']);
   });
 });
