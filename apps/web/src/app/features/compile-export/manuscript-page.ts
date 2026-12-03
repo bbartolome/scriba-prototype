@@ -152,6 +152,20 @@ function isPart(value: string): value is ManuscriptPart {
     ExportSettingsPanel,
     SnapshotsPanel,
   ],
+  styles: `
+    :host {
+      display: block;
+      box-sizing: border-box;
+      min-width: 0;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 600px) {
+      :host {
+        padding: 24px;
+      }
+    }
+  `,
   template: `
     <h1>Manuscript</h1>
 

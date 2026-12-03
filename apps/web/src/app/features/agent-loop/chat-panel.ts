@@ -186,7 +186,12 @@ function checkedOf(event: Event): boolean {
       gap: 0.75rem;
       max-width: 48rem;
       margin-inline: auto;
-      padding: 0.75rem;
+      padding: 16px;
+    }
+    @media (min-width: 600px) {
+      .chat {
+        padding: 24px;
+      }
     }
     .chat.embedded {
       max-width: none;

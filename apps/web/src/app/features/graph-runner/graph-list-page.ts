@@ -50,6 +50,20 @@ interface GraphRow {
 @Component({
   imports: [RouterLink],
   selector: 'app-graph-list-page',
+  styles: `
+    :host {
+      display: block;
+      box-sizing: border-box;
+      min-width: 0;
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 600px) {
+      :host {
+        padding: 24px;
+      }
+    }
+  `,
   template: `
     <h2>Graphs</h2>
     @if (failure(); as message) {
