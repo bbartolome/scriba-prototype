@@ -4,7 +4,7 @@ import type {
   FormField,
   PortDescriptor,
 } from '@bbartolome/scriba-contracts/tool-registry';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../shell';
 import {
   restoreMatchMedia,
@@ -316,14 +316,14 @@ async function click(
 }
 
 describe('ToolsListPage', () => {
-  it('L1 groups rows by origin in the order core, nonfiction, fiction, user, omits an empty group, keeps the answer order in a group, and marks a copy that overrides a built-in', async () => {
+  it('L1 groups rows by origin in the order core, fiction, nonfiction, your own, omits an empty group, keeps the answer order in a group, and marks a copy that overrides a built-in', async () => {
     doubles.api.respond('GET', LIST_PATH, L1);
     const fixture = await render();
 
     const headings = Array.from(
-      root(fixture).querySelectorAll('section[data-group] > h2'),
+      root(fixture).querySelectorAll('section[data-group] summary h2'),
     ).map((heading) => textOf(heading));
-    expect(headings).toEqual(['Core', 'Nonfiction', 'User']);
+    expect(headings).toEqual(['Core', 'Nonfiction', 'Your own']);
 
     const nonfiction = Array.from(
       root(fixture).querySelectorAll(
@@ -361,11 +361,11 @@ describe('ToolsListPage', () => {
     doubles.api.respond('GET', LIST_PATH, L3);
     const fixture = await render();
 
-    expect(textOf(rowOf(fixture, 'broken', 'user'))).toContain('Invalid');
+    expect(textOf(rowOf(fixture, 'broken', 'user'))).toContain('Not valid');
     expect(textOf(rowOf(fixture, 'broken', 'user'))).toContain(
       'The file cannot be parsed.',
     );
-    expect(textOf(rowOf(fixture, 'lint_fail', 'user'))).toContain('Invalid');
+    expect(textOf(rowOf(fixture, 'lint_fail', 'user'))).toContain('Not valid');
     expect(textOf(rowOf(fixture, 'lint_fail', 'user'))).toContain('2 errors');
   });
 
@@ -614,5 +614,111 @@ describe('ToolsListPage', () => {
         'li[data-tool="broken"] button[role="switch"]',
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('ToolsListPage: the Writing tools page', () => {
+  const HOUSE_NOTE_DELETE_PATH = '/api/tool-registry/tools/house_note/delete';
+  const MYSTERY_SWITCH_PATH =
+    '/api/tool-registry/tools/mystery_question/enabled';
+
+  it('W1 says what a writing tool is, under the page heading and its line', async () => {
+    doubles.api.respond('GET', LIST_PATH, L1);
+    const fixture = await render();
+    const page = root(fixture);
+
+    expect(page.querySelector('h1')?.textContent?.trim()).toBe('Writing tools');
+    expect(page.querySelector('h1 + p')?.textContent?.trim()).toBe(
+      'Jobs the assistant knows how to do.',
+    );
+    expect(textOf(page)).toContain('What is a writing tool?');
+    expect(textOf(page)).toContain(
+      'Each book is offered the Core tools, the tools for its kind (fiction or nonfiction), and your own.',
+    );
+  });
+
+  it('W2 shows each tool under a plain title with what it produces', async () => {
+    doubles.api.respond('GET', LIST_PATH, L1);
+    const fixture = await render();
+
+    const row = rowOf(fixture, 'cold_open', 'core');
+    expect(textOf(row.querySelector('.name'))).toBe('Cold open');
+    expect(textOf(row)).toContain('Produces: Writes a draft');
+  });
+
+  it('W3 opens the Core group and keeps the other groups closed', async () => {
+    doubles.api.respond('GET', LIST_PATH, L1);
+    const fixture = await render();
+    const page = root(fixture);
+
+    expect(
+      page
+        .querySelector('section[data-group="core"] details')
+        ?.hasAttribute('open'),
+    ).toBe(true);
+    expect(
+      page
+        .querySelector('section[data-group="nonfiction"] details')
+        ?.hasAttribute('open'),
+    ).toBe(false);
+  });
+
+  it('W4 a refused switch sets the switch back to its saved state and says so on the row', async () => {
+    doubles.api.respond('GET', LIST_PATH, L1);
+    doubles.api.fail(
+      'POST',
+      MYSTERY_SWITCH_PATH,
+      new ApiError(
+        500,
+        'TOOL_WRITE_FAILED',
+        'The switch could not be written.',
+      ),
+    );
+    const fixture = await render();
+
+    await click(fixture, switchOf(fixture, 'mystery_question', 'nonfiction'));
+
+    expect(
+      switchOf(fixture, 'mystery_question', 'nonfiction').getAttribute(
+        'aria-checked',
+      ),
+    ).toBe('true');
+    expect(textOf(rowOf(fixture, 'mystery_question', 'nonfiction'))).toContain(
+      'The switch could not be saved. Try again.',
+    );
+  });
+
+  it('W5 after a revert the focus moves to the line that says what was reverted', async () => {
+    doubles.api.respond('GET', LIST_PATH, L1);
+    doubles.api.respond('POST', HOUSE_NOTE_DELETE_PATH, {});
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fixture = await render();
+
+    await click(
+      fixture,
+      must(
+        rowOf(fixture, 'house_note', 'user').querySelector<HTMLElement>(
+          '[data-open]',
+        ),
+        'open house_note',
+      ),
+    );
+    await click(
+      fixture,
+      must(
+        root(fixture).querySelector<HTMLElement>('[data-revert]'),
+        'revert button',
+      ),
+    );
+    await settle(fixture);
+
+    const status = must(
+      root(fixture).querySelector<HTMLElement>(
+        '[role="status"][tabindex="-1"]',
+      ),
+      'status line',
+    );
+    expect(textOf(status)).toBe('Reverted house_note to the built-in.');
+    expect(document.activeElement).toBe(status);
   });
 });

@@ -1,7 +1,21 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MatSlideToggle } from '@angular/material/slide-toggle';
+import {
+  MatSlideToggle,
+  type MatSlideToggleChange,
+} from '@angular/material/slide-toggle';
 import type {
+  OutputKind,
   ToolOrigin,
   ToolSummary,
   ToolViews,
@@ -20,11 +34,11 @@ import {
   API_CLIENT,
   DeviceClassService,
   DiffView,
+  PageFrame,
   SSE_CLIENT,
 } from '../../shell';
 import { UnsavedTextRegistry } from '../../shell/unsaved-text';
 import {
-  TOOL_ORIGIN_ORDER,
   TOOL_NAME_PATTERN,
   TOOLS_PATH,
   toolBuiltinPath,
@@ -43,13 +57,39 @@ import { ToolLivePreview } from './tool-live-preview';
 import { ToolsPreviewPage } from './tools-preview';
 import { ToolsTryPanel } from './tools-try';
 
-/** The heading of each origin's group. */
-const ORIGIN_LABELS: Record<ToolOrigin, string> = {
-  core: 'Core',
-  nonfiction: 'Nonfiction',
-  fiction: 'Fiction',
-  user: 'User',
+/** The groups of the list, in the order the page shows them, with the heading each one has. Core starts open. */
+const GROUPS: readonly {
+  readonly origin: ToolOrigin;
+  readonly label: string;
+}[] = [
+  { origin: 'core', label: 'Core' },
+  { origin: 'fiction', label: 'Fiction' },
+  { origin: 'nonfiction', label: 'Nonfiction' },
+  { origin: 'user', label: 'Your own' },
+];
+
+/** What each kind of output produces, in plain words. */
+const PRODUCES: Record<OutputKind, string> = {
+  draft: 'Writes a draft',
+  entity: 'Creates a character, place or note',
+  graph: 'Builds a story map',
+  claims: 'Reports what it finds and changes no files',
+  check: 'Reports what it finds and changes no files',
 };
+
+/** The title a tool shows: its name with the underscores and hyphens as spaces, and a capital first letter. */
+function plainTitle(name: string): string {
+  const words = name.replace(/[-_]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A copy of a record without one key. */
+function withoutKey(
+  all: Readonly<Record<string, string>>,
+  key: string,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(all).filter(([k]) => k !== key));
+}
 
 /** The selection key of a new tool that is not saved yet (C8). */
 const DRAFT_KEY = 'draft';
@@ -88,8 +128,12 @@ interface ToolRow {
   /** The selection key: the origin and the name, which is unique in the list. */
   readonly key: string;
   readonly name: string;
+  /** The plain title the row shows, made from the name. */
+  readonly title: string;
   readonly origin: ToolOrigin;
   readonly description: string;
+  /** What the tool produces, in plain words, or undefined when the tool has no valid output. */
+  readonly produces: string | undefined;
   readonly valid: boolean;
   readonly enabled: boolean;
   readonly overrides: string | undefined;
@@ -126,8 +170,10 @@ function rowOf(tool: ToolSummary): ToolRow {
   return {
     key: `${origin}/${name}`,
     name,
+    title: plainTitle(name),
     origin,
     description,
+    produces: tool.output === null ? undefined : PRODUCES[tool.output],
     valid,
     enabled,
     overrides,
@@ -156,12 +202,13 @@ function ownPath(row: ToolRow): ApiPath {
 @Component({
   selector: 'app-tools-list',
   imports: [
-    MatSlideToggle,
-    ToolsPreviewPage,
-    ToolEditor,
     DiffView,
-    ToolsTryPanel,
+    MatSlideToggle,
+    PageFrame,
+    ToolEditor,
     ToolLivePreview,
+    ToolsPreviewPage,
+    ToolsTryPanel,
   ],
   styles: `
     .split {
@@ -169,231 +216,372 @@ function ownPath(row: ToolRow): ApiPath {
       gap: 16px;
     }
 
-    @media (min-width: 900px) {
-      .split {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      }
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    details {
+      margin-bottom: 16px;
+    }
+
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    summary h2 {
+      margin: 0;
+      font: var(--mat-sys-title-large);
+    }
+
+    .count,
+    .hint {
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 14px;
+    }
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 8px 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+
+    .tool {
+      flex: 1 1 14rem;
+      min-width: 0;
+    }
+
+    .tool p {
+      margin: 4px 0 0;
+    }
+
+    .name {
+      display: inline-block;
+      min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    button.name {
+      color: var(--mat-sys-primary);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .switch {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .note {
+      margin: 8px 0;
+    }
+
+    .problem {
+      color: var(--mat-sys-error);
+      font-weight: 500;
+    }
+
+    [data-group] button,
+    [data-actions] button,
+    [role='tablist'] button,
+    [data-name-form] button,
+    button[data-new] {
+      min-height: 44px;
+    }
+
+    [tabindex='-1']:focus {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
     }
   `,
   template: `
-    <h1>Tools</h1>
-
-    @if (!phone()) {
-      <button type="button" data-new (click)="openNew()">New tool</button>
-    }
-    @if (form() !== undefined) {
-      <div data-name-form>
-        <label>Name <input data-name type="text" #nameInput /></label>
-        <button type="button" data-create (click)="create(nameInput.value)">
-          Create
-        </button>
-        @if (formMessage() !== '') {
-          <p class="note">{{ formMessage() }}</p>
+    <app-page-frame
+      heading="Writing tools"
+      help="Jobs the assistant knows how to do."
+    >
+      <section aria-labelledby="what-heading">
+        <h2 id="what-heading">What is a writing tool?</h2>
+        <p>
+          A ready-made job the assistant can do, such as opening a scene or
+          building a character. You do not set anything up: the tools that are
+          on are ready to use in chat.
+        </p>
+        <p class="hint">
+          Each book is offered the Core tools, the tools for its kind (fiction
+          or nonfiction), and your own.
+        </p>
+        @if (phone()) {
+          <p class="hint">
+            Turn tools on or off here. To edit, try or compare a tool, use a
+            larger screen.
+          </p>
         }
-      </div>
-    }
-
-    @if (message(); as text) {
-      <p class="note">{{ text }}</p>
-    }
-    @if (switchFailed()) {
-      <p class="note">The switch could not be saved.</p>
-    }
-    @if (actionFailed()) {
-      <p class="note">The tool could not be deleted.</p>
-    }
-
-    @for (group of groups(); track group.origin) {
-      <section [attr.data-group]="group.origin">
-        <h2>{{ group.label }}</h2>
-        <ul>
-          @for (row of group.rows; track row.key) {
-            <li [attr.data-tool]="row.name" [attr.data-origin]="row.origin">
-              @if (phone()) {
-                <span class="name">{{ row.name }}</span>
-              } @else {
-                <button type="button" data-open (click)="select(row)">
-                  {{ row.name }}
-                </button>
-              }
-              <p>{{ row.description }}</p>
-              <p>
-                <span>{{ row.origin }}</span>
-                <span>{{ row.valid ? 'Valid' : 'Invalid' }}</span>
-                @if (!row.valid && row.errorMessage !== undefined) {
-                  <span>{{ row.errorMessage }}</span>
-                }
-                <span>{{ row.lintText }}</span>
-              </p>
-              @if (row.marker !== undefined) {
-                <p>{{ row.marker }}</p>
-              }
-              @if (row.switchable) {
-                <mat-slide-toggle
-                  [checked]="row.enabled"
-                  [aria-label]="'Enabled: ' + row.name"
-                  (change)="setEnabled(row, $event.checked)"
-                />
-              } @else {
-                <p>The {{ row.overrides }} built-in is used.</p>
-              }
-            </li>
-          }
-        </ul>
       </section>
-    }
 
-    @if (detailOpen()) {
-      <section aria-label="Tool detail">
-        <div role="tablist">
-          @if (draft() === undefined) {
-            <button
-              type="button"
-              role="tab"
-              data-tab="preview"
-              [attr.aria-selected]="tab() === 'preview'"
-              (click)="showTab('preview')"
-            >
-              Preview
-            </button>
-          }
-          <button
-            type="button"
-            role="tab"
-            data-tab="source"
-            [attr.aria-selected]="tab() === 'source'"
-            (click)="showTab('source')"
-          >
-            Source
+      @if (!phone()) {
+        <button type="button" data-new (click)="openNew()">New tool</button>
+      }
+      @if (form() !== undefined) {
+        <div data-name-form>
+          <label>Name <input data-name type="text" #nameInput /></label>
+          <button type="button" data-create (click)="create(nameInput.value)">
+            Create
           </button>
-          @if (selectedRow(); as row) {
-            @if (offersCompare(row)) {
+          @if (formMessage() !== '') {
+            <p class="note">{{ formMessage() }}</p>
+          }
+        </div>
+      }
+
+      @if (message(); as text) {
+        <p class="note">{{ text }}</p>
+      }
+      @if (actionStatus(); as text) {
+        <p class="note" role="status" tabindex="-1" #actionNote>{{ text }}</p>
+      }
+      @if (actionFailed()) {
+        <p class="note" role="alert">The tool could not be deleted.</p>
+      }
+
+      @for (group of groups(); track group.origin) {
+        <section [attr.data-group]="group.origin">
+          <details [open]="group.origin === 'core'">
+            <summary>
+              <h2>{{ group.label }}</h2>
+              <span class="count">{{ group.rows.length }}</span>
+            </summary>
+            <ul>
+              @for (row of group.rows; track row.key) {
+                <li [attr.data-tool]="row.name" [attr.data-origin]="row.origin">
+                  <div class="tool">
+                    @if (phone()) {
+                      <span class="name">{{ row.title }}</span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="name"
+                        data-open
+                        (click)="select(row)"
+                      >
+                        {{ row.title }}
+                      </button>
+                    }
+                    <p>{{ row.description }}</p>
+                    @if (row.produces !== undefined) {
+                      <p class="hint">Produces: {{ row.produces }}</p>
+                    }
+                    @if (!row.valid) {
+                      <p class="problem">
+                        Not valid
+                        @if (row.errorMessage !== undefined) {
+                          : {{ row.errorMessage }}
+                        }
+                      </p>
+                    }
+                    @if (row.marker !== undefined) {
+                      <p class="hint">{{ row.marker }}</p>
+                    }
+                    <p class="hint">{{ row.lintText }}</p>
+                  </div>
+                  @if (row.switchable) {
+                    <div class="switch">
+                      <mat-slide-toggle
+                        [checked]="row.enabled"
+                        [aria-label]="'Enabled: ' + row.name"
+                        (change)="setEnabled(row, $event)"
+                      />
+                      <span>{{ row.enabled ? 'On' : 'Off' }}</span>
+                      @if (isSaving(row)) {
+                        <span class="hint" role="status">Saving</span>
+                      }
+                      @if (switchError(row); as text) {
+                        <span class="problem" role="alert">{{ text }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <p class="hint">
+                      The {{ row.overrides }} built-in is used.
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          </details>
+        </section>
+      }
+
+      @if (detailOpen()) {
+        <section aria-label="Tool detail">
+          <div role="tablist">
+            @if (draft() === undefined) {
               <button
                 type="button"
                 role="tab"
-                data-tab="compare"
-                [attr.aria-selected]="tab() === 'compare'"
-                (click)="showTab('compare')"
+                data-tab="preview"
+                [attr.aria-selected]="tab() === 'preview'"
+                (click)="showTab('preview')"
               >
-                Compare
+                Preview
               </button>
             }
-          }
-          @if (tryOffered()) {
             <button
               type="button"
               role="tab"
-              data-tab="try"
-              [attr.aria-selected]="tab() === 'try'"
-              (click)="showTab('try')"
+              data-tab="source"
+              [attr.aria-selected]="tab() === 'source'"
+              (click)="showTab('source')"
             >
-              Try
+              Source
             </button>
-          }
-        </div>
-
-        @if (selectedRow(); as row) {
-          <div data-actions>
-            @if (canCustomize(row)) {
-              <button type="button" data-customize (click)="customize()">
-                Customize
-              </button>
+            @if (selectedRow(); as row) {
+              @if (offersCompare(row)) {
+                <button
+                  type="button"
+                  role="tab"
+                  data-tab="compare"
+                  [attr.aria-selected]="tab() === 'compare'"
+                  (click)="showTab('compare')"
+                >
+                  Compare
+                </button>
+              }
             }
-            @if (row.valid) {
-              <button type="button" data-duplicate (click)="openDuplicate(row)">
-                Duplicate
-              </button>
-            }
-            @if (row.origin === 'user' && row.overrides !== undefined) {
-              <button type="button" data-revert (click)="remove(row)">
-                Revert to built-in
-              </button>
-            }
-            @if (row.origin === 'user' && row.overrides === undefined) {
-              <button type="button" data-delete (click)="remove(row)">
-                Delete
+            @if (tryOffered()) {
+              <button
+                type="button"
+                role="tab"
+                data-tab="try"
+                [attr.aria-selected]="tab() === 'try'"
+                (click)="showTab('try')"
+              >
+                Try
               </button>
             }
           </div>
-        }
 
-        <div role="tabpanel">
-          @if (draft(); as current) {
-            <div class="split">
-              <app-tool-editor
-                [source]="current.source"
-                [label]="current.name + '.yaml'"
-                [saveName]="current.name"
-                [draft]="true"
-                (saved)="draftSaved(current.name)"
-                (linted)="onLinted(undefined, $event)"
-              />
-              <app-tool-live-preview
-                [tool]="current.name"
-                [source]="liveSource(current.source)"
-                [views]="liveViews(null)"
-              />
+          @if (selectedRow(); as row) {
+            <div data-actions>
+              @if (canCustomize(row)) {
+                <button type="button" data-customize (click)="customize()">
+                  Customize
+                </button>
+              }
+              @if (row.valid) {
+                <button
+                  type="button"
+                  data-duplicate
+                  (click)="openDuplicate(row)"
+                >
+                  Duplicate
+                </button>
+              }
+              @if (row.origin === 'user' && row.overrides !== undefined) {
+                <button type="button" data-revert (click)="remove(row)">
+                  Revert to built-in
+                </button>
+              }
+              @if (row.origin === 'user' && row.overrides === undefined) {
+                <button type="button" data-delete (click)="remove(row)">
+                  Delete
+                </button>
+              }
             </div>
-          } @else if (selectedRow(); as row) {
-            @if (tab() === 'preview') {
-              @if (row.valid) {
-                <app-tools-preview [tool]="row.name" />
-              } @else {
-                <p data-detail-status>
-                  <span>Invalid</span>
-                  @if (row.errorMessage !== undefined) {
-                    <span>{{ row.errorMessage }}</span>
-                  }
-                  <span>{{ row.lintText }}</span>
-                </p>
-              }
-            }
-            @if (tab() === 'source') {
-              @if (sourceOf(row); as view) {
-                <div class="split">
-                  <app-tool-editor
-                    [source]="view.source"
-                    [diagnostics]="view.lint"
-                    [label]="row.name + '.yaml'"
-                    [readOnly]="!editable(row)"
-                    [saveName]="editable(row) ? row.name : undefined"
-                    (saved)="rowSaved(row, $event)"
-                    (linted)="onLinted(view.source, $event)"
-                  />
-                  <app-tool-live-preview
-                    [tool]="row.name"
-                    [source]="liveSource(view.source)"
-                    [views]="liveViews(view.views)"
-                  />
-                </div>
-              }
-            }
-            @if (tab() === 'compare') {
-              @if (comparePair(row); as pair) {
-                <app-diff-view
-                  [path]="row.name + '.yaml'"
-                  [base]="pair.base"
-                  [proposed]="pair.proposed"
-                />
-              }
-            }
-            @if (tab() === 'try') {
-              @if (row.valid) {
-                <app-tools-try [tool]="row.name" />
-              } @else {
-                <p data-detail-status>
-                  <span>Invalid</span>
-                  @if (row.errorMessage !== undefined) {
-                    <span>{{ row.errorMessage }}</span>
-                  }
-                  <span>{{ row.lintText }}</span>
-                </p>
-              }
-            }
           }
-        </div>
-      </section>
-    }
+
+          <div role="tabpanel">
+            @if (draft(); as current) {
+              <div class="split">
+                <app-tool-editor
+                  [source]="current.source"
+                  [label]="current.name + '.yaml'"
+                  [saveName]="current.name"
+                  [draft]="true"
+                  (saved)="draftSaved(current.name)"
+                  (linted)="onLinted(undefined, $event)"
+                />
+                <app-tool-live-preview
+                  [tool]="current.name"
+                  [source]="liveSource(current.source)"
+                  [views]="liveViews(null)"
+                />
+              </div>
+            } @else if (selectedRow(); as row) {
+              @if (tab() === 'preview') {
+                @if (row.valid) {
+                  <app-tools-preview [tool]="row.name" />
+                } @else {
+                  <p data-detail-status>
+                    <span>Invalid</span>
+                    @if (row.errorMessage !== undefined) {
+                      <span>{{ row.errorMessage }}</span>
+                    }
+                    <span>{{ row.lintText }}</span>
+                  </p>
+                }
+              }
+              @if (tab() === 'source') {
+                @if (sourceOf(row); as view) {
+                  <div class="split">
+                    <app-tool-editor
+                      [source]="view.source"
+                      [diagnostics]="view.lint"
+                      [label]="row.name + '.yaml'"
+                      [readOnly]="!editable(row)"
+                      [saveName]="editable(row) ? row.name : undefined"
+                      (saved)="rowSaved(row, $event)"
+                      (linted)="onLinted(view.source, $event)"
+                    />
+                    <app-tool-live-preview
+                      [tool]="row.name"
+                      [source]="liveSource(view.source)"
+                      [views]="liveViews(view.views)"
+                    />
+                  </div>
+                }
+              }
+              @if (tab() === 'compare') {
+                @if (comparePair(row); as pair) {
+                  <app-diff-view
+                    [path]="row.name + '.yaml'"
+                    [base]="pair.base"
+                    [proposed]="pair.proposed"
+                  />
+                }
+              }
+              @if (tab() === 'try') {
+                @if (row.valid) {
+                  <app-tools-try [tool]="row.name" />
+                } @else {
+                  <p data-detail-status>
+                    <span>Invalid</span>
+                    @if (row.errorMessage !== undefined) {
+                      <span>{{ row.errorMessage }}</span>
+                    }
+                    <span>{{ row.lintText }}</span>
+                  </p>
+                }
+              }
+            }
+          </div>
+        </section>
+      }
+    </app-page-frame>
   `,
 })
 export class ToolsListPage {
@@ -410,10 +598,17 @@ export class ToolsListPage {
   private readonly list = signal<readonly ToolSummary[] | undefined>(undefined);
   /** True when the last read failed. */
   private readonly failed = signal(false);
-  /** True when the last switch failed. */
-  protected readonly switchFailed = signal(false);
-  /** True when the last delete failed. */
+  /** The keys of the rows whose switch is being saved. */
+  private readonly switching = signal<ReadonlySet<string>>(new Set());
+  /** The error of each row whose last switch was refused, by row key. */
+  private readonly switchErrors = signal<Readonly<Record<string, string>>>({});
+  /** True when the last delete or revert failed. */
   protected readonly actionFailed = signal(false);
+  /** The line that says what the last delete or revert did, or undefined. It takes the focus once shown. */
+  protected readonly actionStatus = signal<string | undefined>(undefined);
+  private readonly actionNote =
+    viewChild<ElementRef<HTMLElement>>('actionNote');
+  private readonly injector = inject(Injector);
   /** The key of the row whose detail is open, or undefined when none is. A draft has the key `draft`. */
   private readonly selectedKey = signal<string | undefined>(undefined);
   /** The selected tab of the detail. Preview is the default. */
@@ -457,10 +652,10 @@ export class ToolsListPage {
   /** The groups of the list, in the origin order, each with at least one row. */
   protected readonly groups = computed<readonly ToolGroup[]>(() => {
     const rows = (this.list() ?? []).map(rowOf);
-    return TOOL_ORIGIN_ORDER.map((origin) => ({
-      origin,
-      label: ORIGIN_LABELS[origin],
-      rows: rows.filter((row) => row.origin === origin),
+    return GROUPS.map((group) => ({
+      origin: group.origin,
+      label: group.label,
+      rows: rows.filter((row) => row.origin === group.origin),
     })).filter((group) => group.rows.length > 0);
   });
 
@@ -529,21 +724,57 @@ export class ToolsListPage {
     this.ensureTab();
   }
 
-  /** Posts the author's switch for a row, then reads the list again. */
-  protected setEnabled(row: ToolRow, enabled: boolean): void {
+  /** Whether a row's switch is being saved. */
+  protected isSaving(row: ToolRow): boolean {
+    return this.switching().has(row.key);
+  }
+
+  /** The error of a row's last switch, or undefined when that switch went through or was not sent. */
+  protected switchError(row: ToolRow): string | undefined {
+    return this.switchErrors()[row.key];
+  }
+
+  /**
+   * Posts the author's switch for a row, then reads the list again. A switch that is still being saved is not
+   * sent again. A refused switch shows its error on that row and sets the switch back to the saved value.
+   */
+  protected setEnabled(row: ToolRow, event: MatSlideToggleChange): void {
+    if (this.isSaving(row)) {
+      event.source.checked = row.enabled;
+      return;
+    }
+    this.switching.update((keys) => new Set(keys).add(row.key));
+    this.switchErrors.update((all) => withoutKey(all, row.key));
     this.api
-      .post(toolEnabledPath(row.name), { enabled }, toolSummaryCopy)
+      .post(
+        toolEnabledPath(row.name),
+        { enabled: event.checked },
+        toolSummaryCopy,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          this.switchFailed.set(false);
-          this.refresh();
-        },
+        next: () => this.finishSwitch(row.key),
         error: () => {
-          this.switchFailed.set(true);
-          this.refresh();
+          event.source.checked = row.enabled;
+          this.finishSwitch(
+            row.key,
+            'The switch could not be saved. Try again.',
+          );
         },
       });
+  }
+
+  /** Ends a row's switch: it is no longer saving, its error is kept if it failed, and the list is read again. */
+  private finishSwitch(key: string, error?: string): void {
+    this.switching.update((keys) => {
+      const next = new Set(keys);
+      next.delete(key);
+      return next;
+    });
+    if (error !== undefined) {
+      this.switchErrors.update((all) => ({ ...all, [key]: error }));
+    }
+    this.refresh();
   }
 
   /** Whether the Compare tab is offered: a user row that overrides a built-in (C14). */
@@ -692,10 +923,22 @@ export class ToolsListPage {
         next: () => {
           this.actionFailed.set(false);
           this.forget(toolUserPath(row.name));
+          // The detail closes with the button that was pressed, so the focus moves to the line that says what happened.
           this.openRow(undefined);
+          this.actionStatus.set(
+            row.overrides === undefined
+              ? `Deleted ${row.name}.`
+              : `Reverted ${row.name} to the built-in.`,
+          );
           this.refresh();
+          afterNextRender(() => this.actionNote()?.nativeElement.focus(), {
+            injector: this.injector,
+          });
         },
-        error: () => this.actionFailed.set(true),
+        error: () => {
+          this.actionStatus.set(undefined);
+          this.actionFailed.set(true);
+        },
       });
   }
 
@@ -714,6 +957,8 @@ export class ToolsListPage {
 
   /** Sets the selection to a row (or none), on the given tab, and drops any draft or form. */
   private openRow(key: string | undefined, tab: DetailTab = 'preview'): void {
+    this.actionStatus.set(undefined);
+    this.actionFailed.set(false);
     this.draft.set(undefined);
     this.form.set(undefined);
     this.formMessage.set('');
