@@ -8,11 +8,12 @@ import type {
   Preferences,
   SetupStatus,
 } from '@bbartolome/scriba-contracts/setup-auth';
-import { API_CLIENT, ApiError } from '../../shell';
+import { API_CLIENT, ApiError, PageFrame } from '../../shell';
 import type { ApiPath, ResponseSchema } from '../../shell';
 import { ProvidersPanel } from '../providers/providers.routes';
+import { AllowlistPanel } from './allowlist-panel';
 import { ComposeWarning } from './compose-warning';
-import { PreferencesForm } from './preferences-form';
+import { PreferencesForm, type PreferenceNotice } from './preferences-form';
 import { VERSION_PATH, versionInfoCopy } from './platform-copy';
 import { loadSettingsContract } from './setup-contract';
 import {
@@ -21,7 +22,6 @@ import {
   tailnetExplanation,
 } from './sign-in-notice';
 import { TailscalePanel } from './tailscale-panel';
-import { AllowlistPanel } from './allowlist-panel';
 
 type SettingsContract = Awaited<ReturnType<typeof loadSettingsContract>>;
 
@@ -38,16 +38,18 @@ const signOutCopy: ResponseSchema<null> = {
 };
 
 /**
- * The settings page at `/settings`. It shows this device's connection, the Tailscale status and its
- * login link, the owner allowlist, the preferences, the model providers, the versions with the compose warning, the
- * recovery steps, a way to run setup again, and sign-out for this browser. Each read is independent; a
- * tailnet code shows its explanation and any other error shows its message.
+ * The Settings page at `/settings`, in five sections: About you (the author name), Using Scriba from other
+ * devices (Tailscale and the allowlist), the recovery steps behind a disclosure, This browser and version
+ * (sign-out, the versions and the setup run again), and Preferences, then the AI models panel. Each read is
+ * independent; a tailnet code shows its explanation and any other error shows its message. A save says
+ * "Saved." only after the server answered, and its answer takes the focus.
  */
 @Component({
   imports: [
     AllowlistPanel,
     ComposeWarning,
     MatButton,
+    PageFrame,
     PreferencesForm,
     ProvidersPanel,
     TailscalePanel,
@@ -56,109 +58,183 @@ const signOutCopy: ResponseSchema<null> = {
   styles: `
     :host {
       display: block;
-      padding: 16px;
       overflow-wrap: anywhere;
+    }
+
+    section,
+    details {
+      margin: 0 0 32px;
+    }
+
+    h3 {
+      margin: 16px 0 4px;
+      font: var(--mat-sys-title-small);
+    }
+
+    summary {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      cursor: pointer;
+    }
+
+    summary h2 {
+      margin: 0;
+      font: var(--mat-sys-title-large);
+    }
+
+    ol {
+      padding-left: 1.25rem;
+    }
+
+    code {
+      overflow-wrap: anywhere;
+    }
+
+    button[mat-flat-button],
+    button[mat-stroked-button] {
+      min-height: 44px;
+    }
+
+    .problem {
+      color: var(--mat-sys-error);
+      font-weight: 500;
+    }
+
+    .hint {
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 14px;
+    }
+
+    [tabindex='-1']:focus {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
     }
   `,
   template: `
-    <h2>Settings</h2>
-    @for (text of explanations(); track $index) {
-      <p>{{ text }}</p>
-    }
-    @for (message of failures(); track $index) {
-      <p role="alert">{{ message }}</p>
-    }
-
-    <section>
-      <h3>This device</h3>
-      @if (identity(); as who) {
-        <p>{{ identityText(who) }}</p>
+    <app-page-frame
+      heading="Settings"
+      help="Your name, other devices and recovery."
+    >
+      @for (text of explanations(); track $index) {
+        <p>{{ text }}</p>
       }
-      <button
-        mat-flat-button
-        type="button"
-        [disabled]="busy()"
-        (click)="onSignOut()"
-      >
-        Sign out this browser
-      </button>
-      <p>
-        Signs out this browser only. A copy of the cookie elsewhere stays valid
-        until the setup token changes.
-      </p>
-    </section>
-
-    <section>
-      <h3>Tailscale</h3>
-      <app-tailscale-panel />
-    </section>
-
-    <section>
-      <h3>Allowlist</h3>
-      <app-allowlist-panel />
-    </section>
-
-    <section>
-      <h3>Preferences</h3>
-      @if (preferences(); as stored) {
-        <app-preferences-form
-          [stored]="stored"
-          (save)="onSavePreferences($event)"
-        />
+      @for (message of failures(); track $index) {
+        <p role="alert" class="problem">{{ message }}</p>
       }
-    </section>
 
-    <section>
-      <h3>Model providers</h3>
-      <app-providers-panel />
-    </section>
+      <section aria-labelledby="about-you-heading">
+        <h2 id="about-you-heading">About you</h2>
+        @if (preferences(); as stored) {
+          <app-preferences-form
+            [stored]="stored"
+            [fields]="['authorName']"
+            saveLabel="Save name"
+            [notice]="nameNotice()"
+            (save)="onSavePreferences($event, 'name')"
+          />
+        }
+      </section>
 
-    <section>
-      <h3>Versions</h3>
-      @if (version(); as info) {
-        <p>Scriba {{ info.version }} (revision {{ info.revision }})</p>
-        <p>Compose version {{ info.composeVersion }}</p>
-      }
-      @if (status(); as current) {
-        <app-compose-warning [compose]="current.compose" />
-      }
-    </section>
+      <section aria-labelledby="devices-heading">
+        <h2 id="devices-heading">Using Scriba from other devices</h2>
+        <p>
+          Optional. Scriba uses Tailscale, a private network app, to let your
+          phone or laptop reach it.
+        </p>
+        <h3>Tailscale</h3>
+        <app-tailscale-panel />
+        <h3>Allowed logins</h3>
+        <p class="hint">
+          When "Allow only listed Tailscale logins" is on, only the logins
+          listed here can reach Scriba from another device. The computer that
+          runs Scriba is never blocked.
+        </p>
+        <app-allowlist-panel />
+      </section>
 
-    <section>
-      <h3>Recovery</h3>
-      <ol>
-        <li>
-          Re-open the setup URL: <code>{{ signInCommand }}</code
-          >, or find it in <code>{{ dockerLogsCommand }}</code
-          >.
-        </li>
-        <li>
-          Replace a leaked token: delete
-          <code>~/Books/.scriba/setup-token</code> and run
-          <code>docker compose restart</code> in the install folder. Scriba
-          makes a new token and rewrites <code>~/Books/.scriba/setup-url</code>,
-          and every existing cookie stops working.
-        </li>
-        <li>
-          Last resort: stop the stack with <code>docker compose stop</code>,
-          delete the contents of <code>~/Books/.scriba/</code> (settings,
-          secrets, search indexes, your own tool packs in
-          <code>packs/user/</code>, and the setup token), then start the stack
-          again with <code>docker compose restart</code>. Your projects are not
-          touched.
-        </li>
-        <li>
-          Allowlist locked out a tailnet device: use the Mac and the setup URL.
-        </li>
-      </ol>
-    </section>
+      <details>
+        <summary><h2>Locked out, or a link leaked?</h2></summary>
+        <ol>
+          <li>
+            Re-open the setup URL: <code>{{ signInCommand }}</code
+            >, or find it in <code>{{ dockerLogsCommand }}</code
+            >.
+          </li>
+          <li>
+            Replace a leaked token: delete
+            <code>~/Books/.scriba/setup-token</code> and run
+            <code>docker compose restart</code> in the install folder. Scriba
+            makes a new token and rewrites
+            <code>~/Books/.scriba/setup-url</code>, and every existing cookie
+            stops working.
+          </li>
+          <li>
+            Last resort: stop the stack with <code>docker compose stop</code>,
+            delete the contents of <code>~/Books/.scriba/</code> (settings,
+            secrets, search indexes, your own tool packs in
+            <code>packs/user/</code>, and the setup token), then start the stack
+            again with <code>docker compose restart</code>. Your projects are
+            not touched.
+          </li>
+          <li>
+            Allowlist locked out a tailnet device: use the Mac and the setup
+            URL.
+          </li>
+        </ol>
+      </details>
 
-    <section>
-      <h3>Setup</h3>
-      <button mat-flat-button type="button" (click)="onRerunSetup()">
-        Re-run setup
-      </button>
-    </section>
+      <section aria-labelledby="browser-heading">
+        <h2 id="browser-heading">This browser and version</h2>
+        @if (identity(); as who) {
+          <p>{{ identityText(who) }}</p>
+        }
+        <p>
+          Signs out this browser only. A copy of the cookie elsewhere stays
+          valid until the setup token changes.
+        </p>
+        <button mat-flat-button type="button" (click)="onSignOut()">
+          Sign out this browser
+        </button>
+        @if (signOutFailure(); as text) {
+          <p role="alert" class="problem">{{ text }}</p>
+        }
+        @if (version(); as info) {
+          <p>Scriba {{ info.version }} (revision {{ info.revision }})</p>
+          <p>Compose version {{ info.composeVersion }}</p>
+        }
+        @if (status(); as current) {
+          <app-compose-warning [compose]="current.compose" />
+        }
+        <p>
+          <button mat-stroked-button type="button" (click)="onRerunSetup()">
+            Re-run setup
+          </button>
+        </p>
+      </section>
+
+      <section aria-labelledby="preferences-heading">
+        <h2 id="preferences-heading">Preferences</h2>
+        @if (preferences(); as stored) {
+          <app-preferences-form
+            [stored]="stored"
+            [fields]="['defaultGenrePack']"
+            saveLabel="Save default"
+            [notice]="defaultsNotice()"
+            (save)="onSavePreferences($event, 'defaults')"
+          />
+        }
+        <p class="hint">
+          The theme is kept on this device only. Change it in the Studio setup
+          menu, under the gear.
+        </p>
+      </section>
+
+      <section aria-labelledby="models-heading">
+        <h2 id="models-heading">AI models</h2>
+        <app-providers-panel />
+      </section>
+    </app-page-frame>
   `,
 })
 export class SettingsPage {
@@ -178,7 +254,17 @@ export class SettingsPage {
   protected readonly preferences = signal<Preferences | undefined>(undefined);
   protected readonly explanations = signal<string[]>([]);
   protected readonly failures = signal<string[]>([]);
-  protected readonly busy = signal(false);
+  /** The answer to the last save of each section. Undefined until the section has saved. */
+  protected readonly nameNotice = signal<PreferenceNotice | undefined>(
+    undefined,
+  );
+  protected readonly defaultsNotice = signal<PreferenceNotice | undefined>(
+    undefined,
+  );
+  /** The failure of the last sign-out, or undefined. */
+  protected readonly signOutFailure = signal<string | undefined>(undefined);
+  /** True while a sign-out is in flight. */
+  private signingOut = false;
 
   constructor() {
     void this.load();
@@ -192,8 +278,9 @@ export class SettingsPage {
 
   protected onSignOut(): void {
     this.whenLoaded((contract) => {
-      if (this.busy()) return;
-      this.busy.set(true);
+      if (this.signingOut) return;
+      this.signingOut = true;
+      this.signOutFailure.set(undefined);
       this.api
         .post(contract.SIGN_OUT_ROUTE, {}, signOutCopy)
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -202,29 +289,61 @@ export class SettingsPage {
             void this.router.navigateByUrl(contract.SETUP_PAGE_PATH);
           },
           error: (error: unknown) => {
-            this.busy.set(false);
-            this.fail(error);
+            this.signingOut = false;
+            this.signOutFailure.set(
+              error instanceof ApiError
+                ? error.message
+                : 'Signing out failed. Try again.',
+            );
           },
         });
     });
   }
 
-  protected onSavePreferences(changed: Partial<Preferences>): void {
-    this.whenLoaded((contract) => {
-      this.api
-        .post(contract.PREFERENCES_ROUTE, changed, contract.preferencesSchema)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (saved) => this.preferences.set(saved),
-          error: (error: unknown) => this.fail(error),
-        });
-    });
+  /**
+   * Posts the changed fields of one section. A second save while one is in flight is not sent. The section's
+   * notice says "Saving", then "Saved." once the server has answered, or the server's message when it refused.
+   */
+  protected onSavePreferences(
+    changed: Partial<Preferences>,
+    section: 'name' | 'defaults',
+  ): void {
+    if (this.savingNow()) return;
+    const notice = section === 'name' ? this.nameNotice : this.defaultsNotice;
+    notice.set({ tone: 'saving', text: 'Saving…' });
+    void this.loaded.then(
+      (contract) => {
+        this.api
+          .post(contract.PREFERENCES_ROUTE, changed, contract.preferencesSchema)
+          .pipe(takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: (saved) => {
+              this.preferences.set(saved);
+              notice.set({ tone: 'saved', text: 'Saved.' });
+            },
+            error: (error: unknown) =>
+              notice.set({ tone: 'failed', text: messageOf(error) }),
+          });
+      },
+      () =>
+        notice.set({
+          tone: 'failed',
+          text: 'The settings could not be loaded, so nothing was saved.',
+        }),
+    );
   }
 
   protected onRerunSetup(): void {
     this.whenLoaded((contract) => {
       void this.router.navigateByUrl(contract.SETUP_PAGE_PATH);
     });
+  }
+
+  private savingNow(): boolean {
+    return (
+      this.nameNotice()?.tone === 'saving' ||
+      this.defaultsNotice()?.tone === 'saving'
+    );
   }
 
   /** Runs an action once the contract is loaded. A failed load has its own alert, so none runs then. */

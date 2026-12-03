@@ -126,10 +126,12 @@ function codeTexts(root: ParentNode): string[] {
   );
 }
 
-/** The section whose heading (an h3) has the given text. */
+/** The section that has a heading (an h2 or an h3) with the given text. */
 function sectionNamed(root: ParentNode, heading: string): HTMLElement {
-  const section = [...root.querySelectorAll('section')].find(
-    (s) => (s.querySelector('h3')?.textContent ?? '').trim() === heading,
+  const section = [...root.querySelectorAll('section')].find((s) =>
+    [...s.querySelectorAll('h2, h3')].some(
+      (h) => (h.textContent ?? '').trim() === heading,
+    ),
   );
   if (!section) {
     throw new Error(`No section named ${heading}.`);
@@ -242,7 +244,11 @@ describe('S1 settings page with the fake API', () => {
       expect(root.querySelectorAll('app-compose-warning')).toHaveLength(1);
       expect(root.querySelectorAll('app-compose-warning code')).toHaveLength(0);
       expect(root.textContent).not.toContain(COMPOSE_ONE_LINER);
-      const recovery = sectionNamed(root, 'Recovery');
+      const recovery = root.querySelector<HTMLElement>('details');
+      if (!recovery) throw new Error('no recovery disclosure');
+      expect(recovery.querySelector('summary')?.textContent?.trim()).toBe(
+        'Locked out, or a link leaked?',
+      );
       expect(recovery.querySelectorAll('li')).toHaveLength(4);
       expect(codeTexts(recovery)).toEqual(
         expect.arrayContaining(RECOVERY_COMMANDS),
@@ -290,7 +296,7 @@ describe('S1 settings page with the fake API', () => {
     field.value = 'fiction';
     field.dispatchEvent(new Event('input'));
     harness.detectChanges();
-    buttonNamed(rootOf(harness), 'Save preferences')?.click();
+    buttonNamed(rootOf(harness), 'Save default')?.click();
     await vi.waitFor(
       () => expect(postsTo(doubles, PREFERENCES_ROUTE)).toHaveLength(1),
       { timeout: 5000 },
@@ -459,36 +465,62 @@ const LOCKOUT_TEXT =
   'This change would leave this Tailscale login out of the allowlist, so it was refused. Make the change from the computer that runs Scriba.';
 
 describe('S2 settings page allowlist', () => {
-  it('S2 the allowlist toggle posts the change, a 403 SETUP_ALLOWLIST_LOCKOUT shows the lockout text and sets the toggle back, and a 200 shows the saved state and logins', async () => {
+  it('S2 turning the allowlist on with no logins asks first; Keep it off sends nothing; a refused confirmed change shows the lockout text and sets the switch back; an accepted one shows the saved state and logins', async () => {
     const doubles = createShellTestDoubles();
     respondSettingsReads(doubles, SETUP_AUTH_EXAMPLES.tailscaleUnavailable);
     const harness = await renderSettings(doubles);
 
-    /** The switch of the Allowlist section, as the browser reports it. */
+    /** The switch of the allowlist section, as the browser reports it. */
     const switchState = (root: HTMLElement): string | null =>
-      sectionNamed(root, 'Allowlist')
+      sectionNamed(root, 'Allowed logins')
         .querySelector('button[role="switch"]')
         ?.getAttribute('aria-checked') ?? null;
+    const confirmation = (root: HTMLElement): HTMLElement | null =>
+      root.querySelector<HTMLElement>(
+        '[role="group"][aria-labelledby="confirm-heading"]',
+      );
+    const clickSwitch = (): void =>
+      sectionNamed(rootOf(harness), 'Allowed logins')
+        .querySelector<HTMLButtonElement>('button[role="switch"]')
+        ?.click();
 
     await settle(harness, (root) => {
       expect(switchState(root)).toBe('false');
-      expect(paragraphs(sectionNamed(root, 'Allowlist'))).toContain(
+      expect(paragraphs(sectionNamed(root, 'Allowed logins'))).toContain(
         'No logins are listed.',
       );
     });
 
-    // (a) A refused change: one POST with the new value, the lockout text, no server text, and the
-    // switch back to the saved state.
+    // (a) Turning it on with no logins listed asks first, and sends nothing yet.
+    clickSwitch();
+    await settle(harness, (root) => {
+      expect(confirmation(root)).not.toBeNull();
+      expect(switchState(root)).toBe('false');
+    });
+    expect(postsTo(doubles, ALLOWLIST_ROUTE)).toHaveLength(0);
+
+    // (b) Keep it off closes the question and sends nothing.
+    buttonNamed(rootOf(harness), 'Keep it off')?.click();
+    await settle(harness, (root) => {
+      expect(confirmation(root)).toBeNull();
+      expect(switchState(root)).toBe('false');
+    });
+    expect(postsTo(doubles, ALLOWLIST_ROUTE)).toHaveLength(0);
+
+    // (c) A confirmed change that is refused: one POST with the new value, the lockout text, no server text,
+    // and the switch back to the saved state.
     doubles.api.fail(
       'POST',
       ALLOWLIST_ROUTE,
       new ApiError(403, 'SETUP_ALLOWLIST_LOCKOUT', 'server text'),
     );
-    sectionNamed(rootOf(harness), 'Allowlist')
-      .querySelector<HTMLButtonElement>('button[role="switch"]')
-      ?.click();
+    clickSwitch();
+    await settle(harness, (root) =>
+      expect(buttonNamed(root, 'Turn it on')).not.toBeNull(),
+    );
+    buttonNamed(rootOf(harness), 'Turn it on')?.click();
     await settle(harness, (root) => {
-      expect(paragraphs(sectionNamed(root, 'Allowlist'))).toContain(
+      expect(paragraphs(sectionNamed(root, 'Allowed logins'))).toContain(
         LOCKOUT_TEXT,
       );
       expect(switchState(root)).toBe('false');
@@ -498,22 +530,119 @@ describe('S2 settings page allowlist', () => {
     ]);
     expect(rootOf(harness).textContent).not.toContain('server text');
 
-    // (b) An accepted change: the saved state and its logins are shown, and the lockout text goes.
+    // (d) A confirmed change that is accepted: the saved state and its logins are shown, and the lockout text goes.
     doubles.api.respond('POST', ALLOWLIST_ROUTE, SETUP_AUTH_EXAMPLES.allowlist);
-    sectionNamed(rootOf(harness), 'Allowlist')
-      .querySelector<HTMLButtonElement>('button[role="switch"]')
-      ?.click();
+    clickSwitch();
+    await settle(harness, (root) =>
+      expect(buttonNamed(root, 'Turn it on')).not.toBeNull(),
+    );
+    buttonNamed(rootOf(harness), 'Turn it on')?.click();
     await settle(harness, (root) => {
-      const section = sectionNamed(root, 'Allowlist');
+      const section = sectionNamed(root, 'Allowed logins');
       expect(switchState(root)).toBe('true');
       expect(
         [...section.querySelectorAll('li')].map((li) => li.textContent.trim()),
       ).toEqual(['ada@example.com']);
       expect(paragraphs(section)).not.toContain(LOCKOUT_TEXT);
     });
-    expect(postsTo(doubles, ALLOWLIST_ROUTE)).toEqual([
-      { method: 'POST', path: ALLOWLIST_ROUTE, body: { enabled: true } },
-      { method: 'POST', path: ALLOWLIST_ROUTE, body: { enabled: true } },
+    expect(postsTo(doubles, ALLOWLIST_ROUTE)).toHaveLength(2);
+  });
+});
+
+describe('Settings: the page heading, saved answers and sign-out', () => {
+  it('S4 shows the page heading and its line; a name save says Saved. only after the answer, and that line takes the focus', async () => {
+    const doubles = createShellTestDoubles();
+    respondSettingsReads(doubles, SETUP_AUTH_EXAMPLES.tailscaleUnavailable);
+    doubles.api.respond('POST', PREFERENCES_ROUTE, {
+      authorName: 'Ada Lovelace',
+      defaultGenrePack: 'nonfiction',
+    });
+    const harness = await renderSettings(doubles);
+
+    await settle(harness, (root) => {
+      expect(root.querySelector('h1')?.textContent?.trim()).toBe('Settings');
+      expect(root.querySelector('h1 + p')?.textContent?.trim()).toBe(
+        'Your name, other devices and recovery.',
+      );
+    });
+
+    await settle(harness, (root) =>
+      expect(root.querySelector('input[name="authorName"]')).not.toBeNull(),
+    );
+    const nameField = rootOf(harness).querySelector<HTMLInputElement>(
+      'input[name="authorName"]',
+    );
+    if (!nameField) throw new Error('no author name field');
+    nameField.value = 'Ada Lovelace';
+    nameField.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    buttonNamed(rootOf(harness), 'Save name')?.click();
+
+    await settle(harness, (root) =>
+      expect(
+        [...root.querySelectorAll('[role="status"]')].map((el) =>
+          el.textContent?.trim(),
+        ),
+      ).toContain('Saved.'),
+    );
+    expect(postsTo(doubles, PREFERENCES_ROUTE)).toEqual([
+      {
+        method: 'POST',
+        path: PREFERENCES_ROUTE,
+        body: { authorName: 'Ada Lovelace' },
+      },
     ]);
+    expect(document.activeElement?.textContent?.trim()).toBe('Saved.');
+  });
+
+  it('S5 a refused name save shows the server message as an alert, and never says Saved.', async () => {
+    const doubles = createShellTestDoubles();
+    respondSettingsReads(doubles, SETUP_AUTH_EXAMPLES.tailscaleUnavailable);
+    doubles.api.fail(
+      'POST',
+      PREFERENCES_ROUTE,
+      new ApiError(500, 'PLATFORM_INTERNAL', 'The name could not be saved.'),
+    );
+    const harness = await renderSettings(doubles);
+
+    await settle(harness, (root) =>
+      expect(root.querySelector('input[name="authorName"]')).not.toBeNull(),
+    );
+    const nameField = rootOf(harness).querySelector<HTMLInputElement>(
+      'input[name="authorName"]',
+    );
+    if (!nameField) throw new Error('no author name field');
+    nameField.value = 'Grace';
+    nameField.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    buttonNamed(rootOf(harness), 'Save name')?.click();
+
+    await settle(harness, (root) =>
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+        'The name could not be saved.',
+      ),
+    );
+    expect(rootOf(harness).textContent).not.toContain('Saved.');
+  });
+
+  it('S6 a failed sign-out says so on the page and does not leave it', async () => {
+    const doubles = createShellTestDoubles();
+    respondSettingsReads(doubles, SETUP_AUTH_EXAMPLES.tailscaleUnavailable);
+    doubles.api.fail(
+      'POST',
+      SIGN_OUT_ROUTE,
+      new ApiError(500, 'SETUP_INTERNAL', 'Sign-out was refused.'),
+    );
+    const harness = await renderSettings(doubles);
+    const router = TestBed.inject(Router);
+
+    buttonNamed(rootOf(harness), 'Sign out this browser')?.click();
+
+    await settle(harness, (root) =>
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+        'Sign-out was refused.',
+      ),
+    );
+    expect(router.url).toBe('/settings');
   });
 });
