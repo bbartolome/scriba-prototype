@@ -62,15 +62,11 @@ async function openCanvas(page: Page, project: string): Promise<string> {
   return join(folder, 'graphs', `${GRAPH}.json`);
 }
 
-/**
- * The centre of an element on the page, in viewport coordinates. The element is scrolled into view first: the
- * canvas page's controls are 40 px Material buttons (SHL-29), which put a handle below the fold at 1280 by 800.
- */
+/** The centre of an element on the page, in viewport coordinates. */
 async function centreOf(
   page: Page,
   selector: string,
 ): Promise<{ x: number; y: number }> {
-  await page.locator(selector).scrollIntoViewIfNeeded();
   const box = await page.locator(selector).boundingBox();
   if (box === null) throw new Error(`${selector} has no box`);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -113,7 +109,12 @@ async function saveAndStatus(page: Page): Promise<number> {
 
 // Removes the folders this file seeds from the shared library, which journey.e2e.ts checks.
 test.afterAll(async () => {
-  for (const project of ['canvas-move', 'canvas-connect']) {
+  for (const project of [
+    'canvas-move',
+    'canvas-connect',
+    'canvas-top-1280',
+    'canvas-top-768',
+  ]) {
     await rm(join(process.env.SCRIBA_E2E_LIBRARY!, project), {
       recursive: true,
       force: true,
@@ -178,3 +179,22 @@ test('criterion 3: a canvas-gesture Playwright spec (desktop) connects two handl
     expect(edge.to).toMatch(/^[a-z0-9][a-z0-9-]*\..+$/);
   }
 });
+
+// SHL-29 rework: the palette and the controls wrap, so the canvas starts on the screen at a desktop size and at a
+// tablet size. One row per tool used to push the canvas below the fold at 1280 by 800.
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 768, height: 1024 },
+]) {
+  test(`the canvas starts on the screen at ${size.width} by ${size.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openCanvas(page, `canvas-top-${size.width}`);
+
+    const canvas = await page.locator('vflow').boundingBox();
+    expect(canvas).not.toBeNull();
+    // The canvas's top edge is in the upper half of the screen, so its nodes are reached without a scroll.
+    expect(canvas!.y).toBeLessThan(size.height / 2);
+  });
+}

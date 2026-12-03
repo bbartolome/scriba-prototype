@@ -356,11 +356,11 @@ interface DialogState {
                 matButton="outlined"
                 type="button"
                 [disabled]="!editable()"
+                [attr.title]="tool.description"
                 (click)="addTool(tool.name)"
               >
                 {{ tool.name }}
               </button>
-              <span>{{ tool.description }}</span>
             </li>
           }
         </ul>
@@ -828,6 +828,49 @@ interface DialogState {
       .badge[data-status='stopped'] {
         background: var(--mat-sys-surface-container-highest);
         color: var(--mat-sys-on-surface);
+      }
+      /* The palette, the issues and the controls wrap onto as many rows as the width needs, 8 px apart. One row per
+         tool pushed the canvas below the fold at 1280 by 800 (SHL-29 rework). A tool's description is its button's
+         title, so the palette is a row of buttons. */
+      .palette {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .issues ul {
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .issues li {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+      }
+      .issues li > span:not(:last-child) {
+        color: var(--mat-sys-on-surface-variant);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .controls > p {
+        margin: 0;
+      }
+      .run-reasons {
+        flex-basis: 100%;
+        display: grid;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
       }
       .canvas-row {
         display: flex;
