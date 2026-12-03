@@ -8,7 +8,7 @@ import type {
   Preset,
   ProviderRead,
 } from '@bbartolome/scriba-contracts/providers';
-import { map, Observable, tap } from 'rxjs';
+import { map, Observable, Subject, tap } from 'rxjs';
 import { API_CLIENT } from '../../shell';
 import {
   APP_DEFAULT_PATH,
@@ -69,6 +69,10 @@ export function errorMessage(error: unknown): string | undefined {
 export class ProvidersStore {
   private readonly api = inject(API_CLIENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly written = new Subject<void>();
+
+  /** Fires after each command's reply has been applied to the state (SHL-27: the status banner re-checks). */
+  readonly written$ = this.written.asObservable();
 
   /** The provider list. Undefined while the first read runs. */
   readonly providers = signal<ProviderRead[] | undefined>(undefined);
@@ -169,18 +173,22 @@ export class ProvidersStore {
     return this.api
       .post(providerPath(PROVIDER_DELETE_PATH, id), undefined, emptyBodyCopy)
       .pipe(
-        tap(() =>
+        tap(() => {
           this.providers.update((list) =>
             list?.filter((provider) => provider.id !== id),
-          ),
-        ),
+          );
+          this.written.next();
+        }),
       );
   }
 
   setAppDefault(choice: ModelChoice): Observable<AppDefault> {
-    return this.api
-      .post(APP_DEFAULT_PATH, choice, appDefaultCopy)
-      .pipe(tap((reply) => this.appDefault.set(reply.appDefault)));
+    return this.api.post(APP_DEFAULT_PATH, choice, appDefaultCopy).pipe(
+      tap((reply) => {
+        this.appDefault.set(reply.appDefault);
+        this.written.next();
+      }),
+    );
   }
 
   /**
@@ -201,5 +209,6 @@ export class ProvidersStore {
         ? current.map((provider) => (provider.id === read.id ? read : provider))
         : [...current, read];
     });
+    this.written.next();
   }
 }

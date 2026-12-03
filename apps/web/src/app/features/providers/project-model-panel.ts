@@ -48,10 +48,10 @@ import { failureMessage } from './providers-store';
   `,
   template: `
     @if (activeError(); as message) {
-      <h2>{{ texts.projectHeading }}</h2>
+      <h3>{{ texts.projectHeading }}</h3>
       <p role="alert" class="problem">{{ message }}</p>
     } @else if (visible()) {
-      <h2>{{ texts.projectHeading }}</h2>
+      <h3>{{ texts.projectHeading }}</h3>
       @if (effective(); as readout) {
         <p>
           {{
