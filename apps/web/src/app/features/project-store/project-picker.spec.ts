@@ -336,7 +336,9 @@ describe('Start a new book', () => {
       active: true,
       status: 'ok',
     });
-    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'the-lighthouse' });
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, {
+      active: 'the-lighthouse',
+    });
     const harness = await renderPage();
     const root = rootOf(harness);
 
@@ -347,9 +349,7 @@ describe('Start a new book', () => {
     expect(postsTo(PROJECT_NEW_PATH)).toEqual([
       { title: 'The Lighthouse', genrePack: 'nonfiction' },
     ]);
-    expect(TestBed.inject(Router).url).toBe(
-      '/projects/the-lighthouse/home',
-    );
+    expect(TestBed.inject(Router).url).toBe('/projects/the-lighthouse/home');
   });
 
   it('creates a fiction book when Fiction is chosen', async () => {
@@ -359,7 +359,9 @@ describe('Start a new book', () => {
       active: true,
       status: 'ok',
     });
-    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'the-lighthouse' });
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, {
+      active: 'the-lighthouse',
+    });
     const harness = await renderPage();
     const root = rootOf(harness);
 
@@ -484,7 +486,9 @@ describe('Or explore a sample', () => {
       root.querySelector<HTMLFormElement>('form[aria-label^="Start from"]'),
       'sample form',
     );
-    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    form.dispatchEvent(
+      new Event('submit', { cancelable: true, bubbles: true }),
+    );
     await settle(harness);
 
     expect(postsTo(PROJECT_START_FROM_SAMPLE_PATH)).toEqual([
