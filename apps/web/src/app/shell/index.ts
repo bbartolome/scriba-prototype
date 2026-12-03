@@ -24,6 +24,7 @@ export type {
   ToolCallView,
 } from './tool-call-view';
 export { unsavedTextGuard } from './unsaved-text';
+export { editorCaret, editorHighlighting } from './editor-colors';
 export { EditorLayout } from './editor-layout';
 export type { SaveState } from './markdown-editor';
 export { PageFrame } from './page-frame';

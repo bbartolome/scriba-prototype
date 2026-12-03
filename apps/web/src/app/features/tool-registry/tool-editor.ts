@@ -18,10 +18,6 @@ import type {
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { yaml } from '@codemirror/lang-yaml';
 import {
-  defaultHighlightStyle,
-  syntaxHighlighting,
-} from '@codemirror/language';
-import {
   type Diagnostic,
   linter,
   lintGutter,
@@ -35,7 +31,12 @@ import {
 } from '@codemirror/state';
 import { EditorView, highlightSpecialChars, keymap } from '@codemirror/view';
 import { firstValueFrom, of } from 'rxjs';
-import { API_CLIENT, ApiError } from '../../shell';
+import {
+  editorCaret,
+  editorHighlighting,
+  API_CLIENT,
+  ApiError,
+} from '../../shell';
 import { UnsavedTextRegistry } from '../../shell/unsaved-text';
 import {
   LINT_PATH,
@@ -162,7 +163,8 @@ export class ToolEditor implements AfterViewInit {
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           yaml(),
-          syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+          editorHighlighting(),
+          editorCaret(),
           linter(this.lintSource, { delay: LINT_DEBOUNCE_MS }),
           lintGutter(),
           highlightSpecialChars(),

@@ -153,5 +153,13 @@ test('X2 the editor follows the Dark theme on a tablet', async ({ page }) => {
 
   expect(dark).not.toBe(light);
   expect(dark).not.toBe('rgba(0, 0, 0, 0)');
+  // The caret takes the text's colour, so it shows on the dark page.
+  const [caret, text] = await page.evaluate(() => {
+    const style = getComputedStyle(
+      document.querySelector('app-markdown-editor .cm-content')!,
+    );
+    return [style.caretColor, style.color];
+  });
+  expect(caret).toBe(text);
   expect(errors).toEqual([]);
 });
