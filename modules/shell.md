@@ -14,6 +14,8 @@ SHL-21 is ungated; it fixes the Shell's contract loader (`shell/contract-chunks.
 
 SHL-22 is ungated and test-only; it gives the `vi.waitFor` calls that wait on a lazy load or an async settle an explicit timeout (the fix of 1f1e234 for `shell/landing.spec.ts`, applied to the specs that still use the 1000 ms default). It blocks nothing.
 
+SHL-24 is ungated. It fixes the CI failure in `setup-auth/preferences-step.spec.ts`, which came from a `SetupPage` view cached across spec files: the three specs that override `StepBody` and render `/setup` now also override `SetupPage`, so each test gets its own view. It also loads the self-hosted Roboto font the theme names. It blocks nothing.
+
 ### Dependency graph
 
 ```
@@ -36,6 +38,7 @@ SHL-01 composition root, route table + registration pattern, dev proxy, not-foun
  SHL-19 polish gate: a11y pass, e2e phone check, M7 demo (needs editor phase, 17, 18, PST-22)  ══> phase:polish
  SHL-20 phone toolbar: fits 390 px with the connection label showing (needs 09)  ══> phase:phone-toolbar
  SHL-23 phone bottom nav: fits ten items at 390 px (needs 05)
+ SHL-24 CI spec fix (test-only) and self-hosted Roboto (ungated; needs nothing)
 ```
 
 ### Parallelism
