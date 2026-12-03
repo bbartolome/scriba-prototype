@@ -56,22 +56,19 @@ async function seed(project: string): Promise<void> {
   await writeFile(join(project, 'drafts', 'ch2.md'), CH2);
 }
 
-/** Makes the project active, as its row's Switch button does. The switch opens the project's Home. */
+/** Makes the project active, as its row's Open button does. The switch opens the project's Home. */
 async function activate(page: Page): Promise<void> {
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true }),
   ).toBeVisible();
   const row = page.locator('li').filter({
     has: page.locator('code', { hasText: new RegExp(`^${PROJECT}$`) }),
   });
-  // The row says Active once the active project is read, and until then it has a Switch button. An earlier test
-  // of this file may have made the project active already, and then it has no Switch button.
-  const switchButton = row.getByRole('button', {
-    name: 'Switch',
-    exact: true,
-  });
-  await expect(switchButton.or(row.getByText(/\bActive\b/))).toBeVisible();
+  // The row shows Open now once the active project is read, and until then it has an Open button. An earlier test
+  // of this file may have made the project active already, and then it has no Open button.
+  const switchButton = row.getByRole('button', { name: /^Open / });
+  await expect(switchButton.or(row.getByText('Open now'))).toBeVisible();
   if (await switchButton.isVisible()) {
     await expectReachable(switchButton);
     await switchButton.click();

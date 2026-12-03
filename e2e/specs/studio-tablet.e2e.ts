@@ -53,19 +53,16 @@ async function seed(project: string): Promise<void> {
   await writeFile(join(dir, 'drafts', 'ch2.md'), CH2);
 }
 
-/** Makes the project active, as its row's Switch button does. The switch opens the project's Home. */
+/** Makes the project active, as its row's Open button does. The switch opens the project's Home. */
 async function activate(page: Page, project: string): Promise<void> {
   await page.goto('/projects');
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Your books', exact: true }),
   ).toBeVisible();
   const row = page.locator('li').filter({
     has: page.locator('code', { hasText: new RegExp(`^${project}$`) }),
   });
-  const switchButton = row.getByRole('button', {
-    name: 'Switch',
-    exact: true,
-  });
+  const switchButton = row.getByRole('button', { name: /^Open / });
   await expect(switchButton).toBeVisible();
   await switchButton.click();
   await expect(page).toHaveURL(new RegExp(`/projects/${project}/home$`));
