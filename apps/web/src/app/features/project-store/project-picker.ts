@@ -336,19 +336,16 @@ function problemOf(error: unknown): Problem {
               autocomplete="off"
               (input)="title.set(valueOf($event))"
             />
-            <span class="hint" id="title-hint">
-              The only thing you have to fill in.
-            </span>
           </label>
+          <span class="hint" id="title-hint">
+            The only thing you have to fill in.
+          </span>
 
           <fieldset>
             <legend>Kind of book</legend>
             <div class="choices">
               @for (kind of kinds; track kind.id) {
-                <label
-                  class="choice"
-                  [class.selected]="bookKind() === kind.id"
-                >
+                <label class="choice" [class.selected]="bookKind() === kind.id">
                   <input
                     type="radio"
                     name="kind"
@@ -381,12 +378,11 @@ function problemOf(error: unknown): Problem {
                   aria-describedby="folder-hint"
                   (input)="folderName.set(valueOf($event))"
                 />
-                <span class="hint" id="folder-hint">
-                  Leave it blank to use the folder name shown above. {{
-                    folderRule
-                  }}
-                </span>
               </label>
+              <span class="hint" id="folder-hint">
+                Leave it blank to use the folder name shown above.
+                {{ folderRule }}
+              </span>
               <label>
                 Genre pack (advanced)
                 <input
@@ -396,11 +392,11 @@ function problemOf(error: unknown): Problem {
                   aria-describedby="genre-hint"
                   (input)="genrePack.set(valueOf($event))"
                 />
-                <span class="hint" id="genre-hint">
-                  Leave it blank to use the kind of book above. A name typed
-                  here is sent as it is, in place of the kind.
-                </span>
               </label>
+              <span class="hint" id="genre-hint">
+                Leave it blank to use the kind of book above. A name typed here
+                is sent as it is, in place of the kind.
+              </span>
             </div>
           </details>
 
@@ -487,7 +483,7 @@ function problemOf(error: unknown): Problem {
               <button
                 mat-button
                 type="button"
-                [attr.aria-label]="'Start from the sample ' + sample.title"
+                [attr.aria-label]="'Start from this sample: ' + sample.title"
                 (click)="open(sample.id)"
               >
                 Start from this sample
@@ -529,8 +525,7 @@ export class ProjectPicker {
   /** The line after an import, or undefined. */
   protected readonly importedLine = signal<string | undefined>(undefined);
 
-  private readonly listAlert =
-    viewChild<ElementRef<HTMLElement>>('listAlert');
+  private readonly listAlert = viewChild<ElementRef<HTMLElement>>('listAlert');
   private readonly createAlert =
     viewChild<ElementRef<HTMLElement>>('createAlert');
   private readonly sampleAlert =
@@ -538,9 +533,8 @@ export class ProjectPicker {
   private readonly importStatus =
     viewChild<ElementRef<HTMLElement>>('importStatus');
   /** The folder field of the open sample form: at most one form is open, so at most one field. */
-  private readonly sampleFolders = viewChildren<ElementRef<HTMLInputElement>>(
-    'sampleFolder',
-  );
+  private readonly sampleFolders =
+    viewChildren<ElementRef<HTMLInputElement>>('sampleFolder');
 
   /** The ids of the books in the list, as read. Undefined until the list has answered. */
   private readonly listedIds = computed(() => {

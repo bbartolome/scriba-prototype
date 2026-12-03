@@ -458,7 +458,7 @@ describe('Or explore a sample', () => {
     expect(root.querySelector('#samples-heading')?.textContent).toContain(
       'Or explore a sample',
     );
-    button(root, 'Start from the sample Nonfiction').click();
+    button(root, 'Start from this sample: Nonfiction').click();
     await settle(harness);
 
     expect(sampleField(root, 'folderName').value).toBe('nonfiction');
@@ -476,7 +476,7 @@ describe('Or explore a sample', () => {
     const harness = await renderPage();
     const root = rootOf(harness);
 
-    button(root, 'Start from the sample Nonfiction').click();
+    button(root, 'Start from this sample: Nonfiction').click();
     await settle(harness);
     type(sampleField(root, 'folderName'), 'my-sample');
     type(sampleField(root, 'title'), 'My sample');
@@ -506,7 +506,7 @@ describe('Or explore a sample', () => {
     const harness = await renderPage();
     const root = rootOf(harness);
 
-    button(root, 'Start from the sample Nonfiction').click();
+    button(root, 'Start from this sample: Nonfiction').click();
     await settle(harness);
     type(sampleField(root, 'folderName'), 'taken');
     const form = must(
