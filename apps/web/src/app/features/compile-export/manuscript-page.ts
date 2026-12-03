@@ -16,12 +16,14 @@ import type {
   ManuscriptWarning,
 } from '@bbartolome/scriba-contracts/compile-export';
 import { catchError, map, type Observable, of, Subject, switchMap } from 'rxjs';
+import { MatButton } from '@angular/material/button';
 import {
   ActiveProjectSignal,
   API_CLIENT,
   ApiError,
   type ApiPath,
   DeviceClassService,
+  PROJECT_CONTROL_STYLES,
   SSE_CLIENT,
 } from '../../shell';
 import {
@@ -151,21 +153,25 @@ function isPart(value: string): value is ManuscriptPart {
     PreflightPanel,
     ExportSettingsPanel,
     SnapshotsPanel,
+    MatButton,
   ],
-  styles: `
-    :host {
-      display: block;
-      box-sizing: border-box;
-      min-width: 0;
-      padding: 16px;
-      overflow-wrap: anywhere;
-    }
-    @media (min-width: 600px) {
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
       :host {
-        padding: 24px;
+        display: block;
+        box-sizing: border-box;
+        min-width: 0;
+        padding: 16px;
+        overflow-wrap: anywhere;
       }
-    }
-  `,
+      @media (min-width: 600px) {
+        :host {
+          padding: 24px;
+        }
+      }
+    `,
+  ],
   template: `
     <h1>Manuscript</h1>
 
@@ -173,7 +179,9 @@ function isPart(value: string): value is ManuscriptPart {
       <p role="alert">
         {{ message }}
         @if (conflict()) {
-          <button type="button" (click)="reload()">Reload manuscript</button>
+          <button type="button" matButton="outlined" (click)="reload()">
+            Reload manuscript
+          </button>
         }
       </p>
     }

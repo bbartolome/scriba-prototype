@@ -1,3 +1,4 @@
+import { MatButton } from '@angular/material/button';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { SnapshotSummary } from '@bbartolome/scriba-contracts/compile-export';
@@ -8,6 +9,7 @@ import {
   ApiError,
   DeviceClassService,
   SSE_CLIENT,
+  PROJECT_CONTROL_STYLES,
 } from '../../shell';
 import { manuscriptViewCopy } from './manuscript-contract';
 import {
@@ -45,6 +47,8 @@ function restoreMessage(id: string): string {
 
 @Component({
   selector: 'app-snapshots-panel',
+  imports: [MatButton],
+  styles: [PROJECT_CONTROL_STYLES],
   template: `
     <section>
       <h2>Snapshots</h2>
@@ -55,7 +59,12 @@ function restoreMessage(id: string): string {
         [disabled]="!editable()"
         (input)="label.set($any($event.target).value)"
       />
-      <button type="button" [disabled]="!canCreate()" (click)="create()">
+      <button
+        type="button"
+        matButton="filled"
+        [disabled]="!canCreate()"
+        (click)="create()"
+      >
         Snapshot
       </button>
 

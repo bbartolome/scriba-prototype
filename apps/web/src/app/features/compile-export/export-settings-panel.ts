@@ -1,3 +1,4 @@
+import { MatButton } from '@angular/material/button';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type {
@@ -12,6 +13,7 @@ import {
   ApiError,
   DeviceClassService,
   SSE_CLIENT,
+  PROJECT_CONTROL_STYLES,
 } from '../../shell';
 import {
   BIBLIOGRAPHY_VALUES,
@@ -113,6 +115,8 @@ function valuesOf(settings: ExportSettings): Values {
 
 @Component({
   selector: 'app-export-settings-panel',
+  imports: [MatButton],
+  styles: [PROJECT_CONTROL_STYLES],
   template: `
     <section>
       <h2>Export settings</h2>
@@ -121,7 +125,9 @@ function valuesOf(settings: ExportSettings): Values {
         <p role="alert">
           {{ message }}
           @if (conflict()) {
-            <button type="button" (click)="reload()">Reload settings</button>
+            <button type="button" matButton="outlined" (click)="reload()">
+              Reload settings
+            </button>
           }
         </p>
       }
@@ -191,7 +197,12 @@ function valuesOf(settings: ExportSettings): Values {
           <p>{{ message }}</p>
         }
 
-        <button type="button" [disabled]="!canSave()" (click)="save()">
+        <button
+          type="button"
+          matButton="filled"
+          [disabled]="!canSave()"
+          (click)="save()"
+        >
           Save
         </button>
       }

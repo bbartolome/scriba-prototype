@@ -1,3 +1,4 @@
+import { MatButton } from '@angular/material/button';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -9,7 +10,12 @@ import type {
   PreflightFinding,
   PreflightResult,
 } from '@bbartolome/scriba-contracts/compile-export';
-import { ActiveProjectSignal, API_CLIENT, ApiError } from '../../shell';
+import {
+  ActiveProjectSignal,
+  API_CLIENT,
+  ApiError,
+  PROJECT_CONTROL_STYLES,
+} from '../../shell';
 import {
   EXPORT_FORMAT_VALUES,
   EXPORT_PATH,
@@ -101,12 +107,15 @@ function confirmMessage(errors: number): string {
 
 @Component({
   selector: 'app-preflight-panel',
-  imports: [RouterLink],
+  imports: [RouterLink, MatButton],
+  styles: [PROJECT_CONTROL_STYLES],
   template: `
     <section>
       <h2>Preflight</h2>
 
-      <button type="button" (click)="runPreflight()">Run preflight</button>
+      <button type="button" matButton="filled" (click)="runPreflight()">
+        Run preflight
+      </button>
 
       @if (failure(); as message) {
         <p role="alert">{{ message }}</p>
@@ -143,7 +152,7 @@ function confirmMessage(errors: number): string {
 
       <div>
         @for (format of formats; track format) {
-          <button type="button" (click)="exportAs(format)">
+          <button type="button" matButton="outlined" (click)="exportAs(format)">
             Export {{ format }}
           </button>
         }
