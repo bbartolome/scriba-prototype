@@ -7,11 +7,29 @@ import type { ApiPath, ResponseSchema } from './api-client';
 /** Platform's effective-model route (`EFFECTIVE_MODEL_ROUTE` in routes.ts). */
 export const EFFECTIVE_MODEL_PATH: ApiPath = '/api/providers/effective-model';
 
-/**
- * The code of the error that says no usable provider exists (`PROVIDER_ERROR_CODES.NOT_CONFIGURED`).
- * It is the only answer the frame reads as "not connected".
- */
+/** No usable provider exists (`PROVIDER_ERROR_CODES.NOT_CONFIGURED`, HTTP 409). */
 export const PROVIDER_NOT_CONFIGURED = 'PROVIDER_NOT_CONFIGURED';
+
+/** The provider of the app default could not be reached (`PROVIDER_ERROR_CODES.UNREACHABLE`, HTTP 502). */
+export const PROVIDER_UNREACHABLE = 'PROVIDER_UNREACHABLE';
+
+/** The provider rejected its API key (`PROVIDER_ERROR_CODES.UNAUTHORIZED`, HTTP 502). */
+export const PROVIDER_UNAUTHORIZED = 'PROVIDER_UNAUTHORIZED';
+
+/** The provider does not know the model (`PROVIDER_ERROR_CODES.MODEL_NOT_FOUND`, HTTP 502). */
+export const PROVIDER_MODEL_NOT_FOUND = 'PROVIDER_MODEL_NOT_FOUND';
+
+/**
+ * The error codes that mean the assistant is not connected: the frame shows the dot for these, and for
+ * no other error. A network failure (no HTTP answer) and every other code, such as a timeout or a rate
+ * limit, leave the state unknown, so the frame claims nothing it has not read.
+ */
+export const NOT_CONNECTED_CODES: readonly string[] = [
+  PROVIDER_NOT_CONFIGURED,
+  PROVIDER_UNREACHABLE,
+  PROVIDER_UNAUTHORIZED,
+  PROVIDER_MODEL_NOT_FOUND,
+];
 
 /** The three sources of an effective model (`EFFECTIVE_MODEL_SOURCES`). */
 const SOURCES = ['project', 'app', 'auto'] as const;
