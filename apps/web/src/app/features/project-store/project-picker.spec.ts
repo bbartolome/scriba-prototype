@@ -17,10 +17,10 @@ import {
   SAMPLES_PATH,
 } from './project-store-contract';
 
-@Component({ template: '<p>chat stub</p>' })
-class ChatStub {}
+@Component({ template: '<p>home stub</p>' })
+class HomeStub {}
 
-// The picker is rendered through its own entry, with a stub for the chat page it navigates to.
+// The picker is rendered through its own entry, with a stub for the Home page it opens (SHL-26).
 const PICKER_ROUTES: Routes = [
   {
     path: 'projects',
@@ -30,7 +30,7 @@ const PICKER_ROUTES: Routes = [
         (feature) => feature.projectsRoutes,
       ),
   },
-  { path: 'projects/:projectId/chat', component: ChatStub },
+  { path: 'projects/:projectId/home', component: HomeStub },
 ];
 
 const EMPTY = { projects: [] };
@@ -198,7 +198,7 @@ describe('project picker', () => {
     expect(hasExactText(root, 'p', 'schemaVersion: Required')).toBe(true);
   });
 
-  it('P2 New posts the title alone, then activates the new project and opens its chat', async () => {
+  it('P2 New posts the title alone, then activates the new project and opens its Home', async () => {
     doubles.api.respond('GET', PROJECTS_PATH, EMPTY);
     doubles.api.respond('POST', PROJECT_NEW_PATH, {
       id: 'my-book',
@@ -223,7 +223,7 @@ describe('project picker', () => {
     expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([
       { projectId: 'my-book' },
     ]);
-    expect(TestBed.inject(Router).url).toBe('/projects/my-book/chat');
+    expect(TestBed.inject(Router).url).toBe('/projects/my-book/home');
   });
 
   it('P3 shows an import refusal verbatim and keeps the Import button', async () => {
@@ -288,10 +288,10 @@ describe('project picker', () => {
     expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([
       { projectId: 'demo-book' },
     ]);
-    expect(TestBed.inject(Router).url).toBe('/projects/demo-book/chat');
+    expect(TestBed.inject(Router).url).toBe('/projects/demo-book/home');
   });
 
-  it('P5 Switch posts the id and opens the project chat', async () => {
+  it('P5 Switch posts the id and opens the project Home', async () => {
     doubles.api.respond('GET', PROJECTS_PATH, ALPHA_AND_BETA);
     doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'beta' });
     const harness = await renderPicker();
@@ -302,7 +302,7 @@ describe('project picker', () => {
     expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([
       { projectId: 'beta' },
     ]);
-    expect(TestBed.inject(Router).url).toBe('/projects/beta/chat');
+    expect(TestBed.inject(Router).url).toBe('/projects/beta/home');
   });
 
   it('P5 a refused switch shows its message and stays on the picker', async () => {

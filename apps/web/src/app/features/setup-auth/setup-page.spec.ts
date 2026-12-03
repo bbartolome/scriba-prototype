@@ -263,7 +263,8 @@ describe('C1 setup page with the fake API', () => {
       path: SETUP_CONTINUE_ROUTE,
       body: {},
     });
-    await vi.waitFor(() => expect(router.url).toBe('/projects/a/chat'), {
+    // The landing sends an active project to its Home (SHL-26).
+    await vi.waitFor(() => expect(router.url).toBe('/projects/a/home'), {
       timeout: 5000,
     });
   });
@@ -557,7 +558,8 @@ describe('W wizard with the fake API', () => {
       path: SETUP_CONTINUE_ROUTE,
       body: {},
     });
-    await vi.waitFor(() => expect(router.url).toBe('/projects/a/chat'), {
+    // The landing sends an active project to its Home (SHL-26).
+    await vi.waitFor(() => expect(router.url).toBe('/projects/a/home'), {
       timeout: 5000,
     });
 

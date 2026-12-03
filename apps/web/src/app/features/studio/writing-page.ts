@@ -1,0 +1,632 @@
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+import {
+  afterNextRender,
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map, type Subscription } from 'rxjs';
+import {
+  ActiveProjectSignal,
+  API_CLIENT,
+  AssistantReadiness,
+  DeviceClassService,
+  MarkdownPreview,
+  SSE_CLIENT,
+} from '../../shell';
+import { ShellSkeleton } from '../../shell/skeleton';
+import { projectFilePath, readCopy } from '../../shell/project-store-copies';
+import { ChatPanel, type ChatDraft } from '../agent-loop/agent-loop.routes';
+import { BookState, type ReadState } from './book-state';
+import { fallbackTitleOf, headingOf } from './chapter-title';
+import { changedPathsOf, eventProjectOf } from './studio-contract';
+import { promptsFor, type WritingPrompt } from './writing-prompts';
+
+/** The text of one chapter, and the path it is for. A reading for another path is never shown. */
+interface Reading {
+  readonly path: string;
+  readonly state: ReadState<string>;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error && error.message !== ''
+    ? error.message
+    : 'The request failed.';
+}
+
+/**
+ * The writing view (`/projects/:projectId/write`, with `?path=` naming the chapter). An outline of the
+ * chapters with their words and status, a quiet reading page of the chapter's Markdown, and the assistant:
+ * the real chat, embedded. On a tablet or a computer the outline and the assistant are columns, and Focus
+ * hides them. On a phone the chapters are a row of chips, the assistant is a bottom sheet opened by Ask, and
+ * the page is for reading only. The text is read again when its file changes, on a reconcile tick, and it is
+ * the page's own read: a reply for another chapter never replaces the current one.
+ */
+@Component({
+  selector: 'app-writing-page',
+  imports: [
+    ChatPanel,
+    CdkTrapFocus,
+    MarkdownPreview,
+    RouterLink,
+    ShellSkeleton,
+  ],
+  styles: `
+    :host {
+      display: block;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .writing {
+      display: grid;
+      grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 320px);
+      gap: 16px;
+      align-items: start;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .writing.focus {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 760px;
+    }
+    .outline,
+    .assistant {
+      position: sticky;
+      top: 72px;
+      min-width: 0;
+    }
+    .outline ol {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .chapter {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0 8px;
+      min-height: 44px;
+      padding: 8px;
+      border-radius: 8px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .chapter[aria-current='page'] {
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+    .chapter small,
+    .num {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .chapter .name {
+      overflow-wrap: anywhere;
+    }
+    .chapter small {
+      grid-column: 2;
+    }
+    .reading {
+      min-width: 0;
+    }
+    .tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .page {
+      max-width: 66ch;
+      margin: 0 auto;
+      overflow-wrap: anywhere;
+      font:
+        19px/1.7 Georgia,
+        'Times New Roman',
+        serif;
+    }
+    .title {
+      max-width: 66ch;
+      margin: 0 auto 12px;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+    .meta,
+    .note,
+    .muted {
+      margin: 0;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .pill,
+    .control,
+    .ask {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 999px;
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-on-surface);
+      font: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .alert,
+    .warn {
+      margin: 0 0 12px;
+      padding: 12px;
+      border-radius: 12px;
+    }
+    .alert {
+      background: var(--mat-sys-error-container);
+      color: var(--mat-sys-on-error-container);
+    }
+    .warn {
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
+    .assistant-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .assistant-head h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .prompts p {
+      width: 100%;
+      margin: 0;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--mat-sys-primary);
+    }
+    .scrim {
+      position: fixed;
+      inset: 0;
+      z-index: 29;
+      background: #0006;
+    }
+    /* Phone: one column; chapters as a row of chips; the assistant as a sheet. */
+    @media (max-width: 599px) {
+      .writing,
+      .writing.focus {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        max-width: none;
+        padding: 8px 12px 96px;
+      }
+      .outline {
+        position: static;
+        display: flex;
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+        gap: 8px;
+        padding-bottom: 4px;
+      }
+      .outline h2,
+      .outline .muted {
+        flex: none;
+      }
+      .outline ol {
+        display: flex;
+        gap: 8px;
+        flex: none;
+      }
+      .chapter {
+        display: block;
+        flex: none;
+        white-space: nowrap;
+        padding: 10px 16px;
+        border: 1px solid var(--mat-sys-outline-variant);
+        border-radius: 999px;
+      }
+      .chapter small,
+      .chapter .num {
+        display: none;
+      }
+      .page {
+        font-size: 18px;
+      }
+      .assistant {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 88dvh;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        border-radius: 20px 20px 0 0;
+        background: var(--mat-sys-surface-container-high);
+        box-shadow: 0 -8px 30px #0005;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      .ask {
+        position: fixed;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 20;
+        background: var(--mat-sys-primary);
+        color: var(--mat-sys-on-primary);
+        box-shadow: 0 6px 20px #0005;
+      }
+    }
+  `,
+  template: `
+    <div class="writing" [class.focus]="focus() && !phone()">
+      <nav class="outline" aria-label="Chapters" [hidden]="focus() && !phone()">
+        @if (manuscript().status === 'loading') {
+          <app-skeleton />
+        } @else if (manuscript().status === 'error') {
+          <p class="alert" role="alert">
+            {{ manuscriptMessage() }}
+            <button type="button" class="control" (click)="retry()">
+              Try again
+            </button>
+          </p>
+        } @else if (chapters().length === 0) {
+          @if (projectLinks(); as links) {
+            <p class="muted">
+              No chapters yet. <a [routerLink]="links.files">Add one</a>.
+            </p>
+          }
+        }
+        <ol>
+          @for (chapter of chapters(); track chapter.path; let i = $index) {
+            <li>
+              <a
+                class="chapter"
+                data-chapter
+                [routerLink]="[]"
+                [queryParams]="{ path: chapter.path }"
+                [attr.aria-current]="chapter.path === current() ? 'page' : null"
+              >
+                <span class="num">{{ i + 1 }}</span>
+                <span class="name">{{ chapter.title }}</span>
+                <small>{{ chapter.words }} words · {{ chapter.status }}</small>
+              </a>
+            </li>
+          }
+        </ol>
+      </nav>
+
+      <section class="reading" aria-label="Chapter">
+        <div class="tools">
+          @if (phone()) {
+            <p class="note">
+              Reading only on a phone. Edit on a tablet or computer.
+            </p>
+          } @else {
+            @if (projectLinks(); as links) {
+              @if (current(); as path) {
+                <a
+                  class="pill"
+                  [routerLink]="links.files"
+                  [queryParams]="{ path }"
+                >
+                  Edit this page
+                </a>
+              }
+            }
+            <button
+              type="button"
+              class="pill"
+              [attr.aria-pressed]="focus()"
+              (click)="focus.set(!focus())"
+            >
+              {{ focus() ? 'Show panels' : 'Focus' }}
+            </button>
+          }
+        </div>
+
+        @if (visibleReading(); as reading) {
+          @if (reading.state.status === 'ready') {
+            @if (ownHeading() === undefined) {
+              <h1 class="title">{{ displayTitle() }}</h1>
+            }
+            @if (chapter(); as entry) {
+              <p class="meta">{{ entry.words }} words · {{ entry.status }}</p>
+            }
+            <article class="page">
+              <app-markdown-preview [content]="reading.state.value" />
+            </article>
+          } @else if (reading.state.status === 'error') {
+            <p class="alert" role="alert">
+              {{ reading.state.message }}
+              <button type="button" class="control" (click)="retry()">
+                Try again
+              </button>
+            </p>
+          } @else {
+            <app-skeleton />
+          }
+        } @else if (current() === undefined) {
+          @if (manuscript().status === 'ready') {
+            <p class="muted">This book has no chapters to read yet.</p>
+          }
+        } @else {
+          <app-skeleton />
+        }
+      </section>
+
+      @if (phone()) {
+        <button
+          #askButton
+          type="button"
+          class="ask"
+          aria-haspopup="dialog"
+          [hidden]="sheetOpen()"
+          (click)="openSheet()"
+        >
+          Ask
+        </button>
+        <div class="scrim" [hidden]="!sheetOpen()" (click)="closeSheet()"></div>
+      }
+
+      <aside
+        class="assistant"
+        aria-labelledby="assistant-title"
+        [attr.role]="phone() ? 'dialog' : null"
+        [attr.aria-modal]="phone() ? 'true' : null"
+        [cdkTrapFocus]="phone() && sheetOpen()"
+        [hidden]="(focus() && !phone()) || (phone() && !sheetOpen())"
+        (keydown.escape)="closeSheet()"
+      >
+        <div class="assistant-head">
+          <h2 id="assistant-title">Assistant</h2>
+          @if (phone()) {
+            <button
+              #closeButton
+              type="button"
+              class="pill"
+              (click)="closeSheet()"
+            >
+              Close
+            </button>
+          }
+        </div>
+        @if (readiness.state() === 'not-connected') {
+          <p class="warn" role="status">
+            The assistant is not connected yet.
+            <a routerLink="/providers">Set one up</a>
+          </p>
+        }
+        @if (pending() > 0 && projectLinks(); as links) {
+          <a class="link" [routerLink]="links.review">
+            {{ pending() }} {{ pending() === 1 ? 'suggestion' : 'suggestions' }}
+            to review
+          </a>
+        }
+        @if (current() !== undefined) {
+          <div class="prompts" role="group" aria-label="Suggestions">
+            <p>Ask about “{{ displayTitle() }}”</p>
+            @for (prompt of prompts(); track prompt.label) {
+              <button type="button" class="pill" (click)="suggest(prompt)">
+                {{ prompt.label }}
+              </button>
+            }
+          </div>
+        }
+        <app-chat-panel [embedded]="true" [draft]="draft()" />
+      </aside>
+    </div>
+  `,
+})
+export class WritingPage {
+  private readonly api = inject(API_CLIENT);
+  private readonly events = inject(SSE_CLIENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly book = inject(BookState);
+  protected readonly readiness = inject(AssistantReadiness);
+  private readonly devices = inject(DeviceClassService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly projectId = inject(ActiveProjectSignal).projectId;
+  private readonly askButton =
+    viewChild<ElementRef<HTMLButtonElement>>('askButton');
+  private readonly closeButton =
+    viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+
+  protected readonly phone = computed(
+    () => this.devices.deviceClass() === 'phone',
+  );
+  /** Focus hides the outline and the assistant, on a tablet or a computer. */
+  protected readonly focus = signal(false);
+  /** The phone's assistant sheet. */
+  protected readonly sheetOpen = signal(false);
+  /** The text a suggestion chip put in the message box. */
+  protected readonly draft = signal<ChatDraft | undefined>(undefined);
+  /** The text of the chapter on screen, with the path it is for. */
+  protected readonly reading = signal<Reading | undefined>(undefined);
+  private readSubscription: Subscription | undefined;
+
+  /** The `path` query: the chapter on screen. It is absent for the first chapter. */
+  private readonly queryPath = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params) => params.get('path') ?? undefined),
+    ),
+    { requireSync: true },
+  );
+
+  protected readonly manuscript = this.book.manuscript;
+  protected readonly chapters = this.book.chapters;
+  protected readonly pending = computed(() => {
+    const state = this.book.pending();
+    return state.status === 'ready' ? state.value : 0;
+  });
+  protected readonly manuscriptMessage = computed(() => {
+    const state = this.manuscript();
+    return state.status === 'error'
+      ? state.message
+      : 'Your book could not be read.';
+  });
+  /** The chapter on screen: the `path` query, or the first chapter. */
+  protected readonly current = computed<string | undefined>(
+    () => this.queryPath() ?? this.chapters()[0]?.path,
+  );
+  protected readonly chapter = computed(() =>
+    this.chapters().find((entry) => entry.path === this.current()),
+  );
+  /** The text of the chapter on screen, once it is read for that chapter. */
+  protected readonly visibleReading = computed(() => {
+    const reading = this.reading();
+    return reading !== undefined && reading.path === this.current()
+      ? reading
+      : undefined;
+  });
+  /** The first heading of the text, when the text has one: the page shows it, so the title is not repeated. */
+  protected readonly ownHeading = computed(() => {
+    const reading = this.visibleReading();
+    return reading?.state.status === 'ready'
+      ? headingOf(reading.state.value)
+      : undefined;
+  });
+  protected readonly displayTitle = computed(() => {
+    const path = this.current();
+    if (path === undefined) return '';
+    return this.chapter()?.title ?? fallbackTitleOf(path);
+  });
+  protected readonly prompts = computed<readonly WritingPrompt[]>(() =>
+    promptsFor(this.book.genrePack()),
+  );
+
+  /** The links of the open project, or none when no project is open. */
+  protected readonly projectLinks = computed(() => {
+    const id = this.projectId();
+    if (id === undefined) return undefined;
+    const base = ['/projects', id];
+    return {
+      files: [...base, 'files'],
+      review: [...base, 'review'],
+    };
+  });
+
+  constructor() {
+    // The chapter on screen is read again when it changes, and with the project.
+    effect(() => {
+      const path = this.current();
+      const project = this.projectId();
+      untracked(() => this.readText(project, path));
+    });
+
+    // A changed file of the book: the text on screen is read again when that file is the chapter on screen.
+    this.events
+      .stream('project-store')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((envelope) => {
+        if (envelope.type !== 'files-changed') return;
+        const path = this.current();
+        if (
+          path !== undefined &&
+          eventProjectOf(envelope.data) === this.projectId() &&
+          changedPathsOf(envelope.data).includes(path)
+        ) {
+          this.readText(this.projectId(), path);
+        }
+      });
+
+    this.events.reconcile$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.readText(this.projectId(), this.current());
+      });
+
+    // On a phone the selected chapter chip is kept in view as the chapter changes.
+    afterRenderEffect(() => {
+      const path = this.current();
+      if (!this.phone() || path === undefined) return;
+      const chip = this.host.nativeElement.querySelector<HTMLElement>(
+        '[data-chapter][aria-current="page"]',
+      );
+      if (chip !== null && typeof chip.scrollIntoView === 'function') {
+        chip.scrollIntoView({ block: 'nearest', inline: 'center' });
+      }
+    });
+  }
+
+  /** A suggestion chip puts its prompt in the message box. Nothing is sent. */
+  protected suggest(prompt: WritingPrompt): void {
+    this.draft.set({ text: prompt.prompt(this.displayTitle()) });
+  }
+
+  /** Retries the book's reads and the text on screen. */
+  protected retry(): void {
+    this.book.refresh();
+    this.readText(this.projectId(), this.current());
+  }
+
+  /** Opens the phone's assistant sheet, with focus on its Close button. */
+  protected openSheet(): void {
+    this.sheetOpen.set(true);
+    afterNextRender(() => this.closeButton()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Closes the phone's assistant sheet and returns focus to the Ask button. */
+  protected closeSheet(): void {
+    if (!this.sheetOpen()) return;
+    this.sheetOpen.set(false);
+    afterNextRender(() => this.askButton()?.nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Reads the text of a chapter. The previous read is dropped, and a reply for another chapter is not kept. */
+  private readText(
+    project: string | undefined,
+    path: string | undefined,
+  ): void {
+    this.readSubscription?.unsubscribe();
+    this.readSubscription = undefined;
+    if (project === undefined || path === undefined) return;
+    const shown = this.reading();
+    // A refresh keeps the text on screen until the new text arrives.
+    const keep = shown?.path === path && shown.state.status === 'ready';
+    if (!keep) {
+      this.reading.set({ path, state: { status: 'loading' } });
+    }
+    this.readSubscription = this.api
+      .get(projectFilePath(project), readCopy, { path })
+      .subscribe({
+        next: (file) =>
+          this.takeText(path, { status: 'ready', value: file.content }),
+        error: (error: unknown) =>
+          this.takeText(path, { status: 'error', message: messageOf(error) }),
+      });
+  }
+
+  private takeText(path: string, state: ReadState<string>): void {
+    if (path !== this.current()) return;
+    this.reading.set({ path, state });
+  }
+}

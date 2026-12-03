@@ -6,9 +6,41 @@ import type { ShellRouteData } from './shell/route-data';
 
 /**
  * Project-scoped routes. Features append their entries here, under
- * `projects/:projectId/`. Each entry loads only its own export.
+ * `projects/:projectId/`. Each entry loads only its own export. A project with no
+ * child path (a switch or a bare link) opens its Home.
  */
 export const PROJECT_ROUTES: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: 'home',
+  },
+  {
+    path: 'home',
+    pathMatch: 'full',
+    data: {
+      scope: 'project',
+      minDeviceClass: 'phone',
+      nav: { label: 'Home: what to do next', icon: 'home', order: 5 },
+    } satisfies ShellRouteData,
+    loadChildren: () =>
+      import('./features/studio/studio.routes').then(
+        (feature) => feature.homeRoutes,
+      ),
+  },
+  {
+    path: 'write',
+    pathMatch: 'full',
+    data: {
+      scope: 'project',
+      minDeviceClass: 'phone',
+      nav: { label: 'Read my chapters', icon: 'menu_book', order: 6 },
+    } satisfies ShellRouteData,
+    loadChildren: () =>
+      import('./features/studio/studio.routes').then(
+        (feature) => feature.writingRoutes,
+      ),
+  },
   {
     path: 'chat',
     pathMatch: 'full',

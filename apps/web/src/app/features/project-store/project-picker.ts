@@ -326,15 +326,15 @@ export class ProjectPicker {
   }
 
   /**
-   * Makes the project active, then opens its chat. After a create, a refused activation keeps the page
-   * here and reads the list again, so the new project shows in it.
+   * Makes the project active, then opens its Home (SHL-26). After a create, a refused activation keeps the
+   * page here and reads the list again, so the new project shows in it.
    */
   protected activate(projectId: string, afterCreate = false): void {
     this.submit(
       this.api.post(ACTIVE_PROJECT_PATH, { projectId }, activeCopy),
       () => {
         void this.router.navigateByUrl(
-          `/projects/${encodeURIComponent(projectId)}/chat`,
+          `/projects/${encodeURIComponent(projectId)}/home`,
         );
       },
       () => {
