@@ -15,6 +15,7 @@ import { restoreMatchMedia, stubMatchMedia } from './testing/match-media';
       [proposed]="proposed()"
       [conflict]="conflict()"
       [conflictMessage]="conflictMessage()"
+      [editable]="editable()"
     />
   `,
 })
@@ -24,6 +25,7 @@ class Host {
   readonly proposed = signal('');
   readonly conflict = signal(false);
   readonly conflictMessage = signal<string | undefined>(undefined);
+  readonly editable = signal(false);
 }
 
 type Size = readonly [number, number];
@@ -431,6 +433,30 @@ describe('extra behaviour', () => {
     await update(fixture);
     expect(status()?.textContent?.trim()).toBe('Saved again by someone else.');
     expect(editors(root)).toBe(2);
+  });
+
+  it.each([
+    ['a phone, unified', PHONE],
+    ['a desktop, side by side', DESKTOP],
+  ])('W1 wraps long prose lines on %s: every side has the wrapping class', async (_name, size) => {
+    const prose = `${'A long sentence of prose that keeps on going. '.repeat(30)}\n`;
+    const { root } = await render(size, 'Short.\n', prose);
+
+    const sides = root.querySelectorAll('.cm-content');
+    expect(sides.length).toBeGreaterThan(0);
+    for (const side of sides) {
+      expect(side.classList.contains('cm-lineWrapping')).toBe(true);
+    }
+  });
+
+  it('W2 wraps the editable proposed side, so the merge view still edits and emits the text', async () => {
+    const prose = `${'A long sentence of prose that keeps on going. '.repeat(30)}\n`;
+    const { fixture, host, root } = await render(PHONE, 'Short.\n', prose);
+    host.editable.set(true);
+    await update(fixture);
+
+    const content = root.querySelector('.cm-content[aria-label^="Proposed text"]');
+    expect(content?.classList.contains('cm-lineWrapping')).toBe(true);
   });
 
   it('E2 labels the view with its path and shows the path in the header, and follows the path input', async () => {

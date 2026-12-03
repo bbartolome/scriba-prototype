@@ -37,38 +37,44 @@ const DEFAULT_CONFLICT = 'This change conflicts with the current file.';
 let theme: Extension | undefined;
 
 /**
- * The look of both sides. The colours follow the page's `color-scheme` through
- * `light-dark()` and Material's system variables. It is built on first use,
- * because `EditorView.theme` is a CodeMirror call and none runs at module level.
+ * The look of both sides, and their wrapping. The colours follow the page's `color-scheme` through
+ * `light-dark()` and Material's system variables. Long lines wrap on every side, in both layouts: a prose change
+ * reads as a paragraph, and a phone does not scroll sideways through it. It is built on first use, because
+ * `EditorView.theme` is a CodeMirror call and none runs at module level.
  */
 function diffTheme(): Extension {
-  theme ??= EditorView.theme({
-    '&': {
-      color: 'var(--mat-sys-on-surface)',
-      backgroundColor: 'transparent',
-      fontSize: '0.875rem',
-    },
-    '& .cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, monospace' },
-    '& .cm-gutters': {
-      backgroundColor: 'transparent',
-      border: 'none',
-      color: 'var(--mat-sys-on-surface-variant)',
-    },
-    '&.cm-merge-a .cm-changedLine, & .cm-deletedChunk': {
-      backgroundColor:
-        'light-dark(rgb(180 60 40 / 10%), rgb(255 120 100 / 12%))',
-    },
-    '&.cm-merge-b .cm-changedLine': {
-      backgroundColor:
-        'light-dark(rgb(30 130 60 / 10%), rgb(120 230 150 / 12%))',
-    },
-    // Inserted text is underlined and deleted text is struck through, so the
-    // two are told apart without colour.
-    '&.cm-merge-b .cm-changedText': { textDecoration: 'underline' },
-    '&.cm-merge-a .cm-changedText, & .cm-deletedChunk .cm-deletedText': {
-      textDecoration: 'line-through',
-    },
-  });
+  theme ??= [
+    EditorView.lineWrapping,
+    EditorView.theme({
+      '&': {
+        color: 'var(--mat-sys-on-surface)',
+        backgroundColor: 'transparent',
+        fontSize: '0.875rem',
+      },
+      '& .cm-content': {
+        fontFamily: 'ui-monospace, SFMono-Regular, monospace',
+      },
+      '& .cm-gutters': {
+        backgroundColor: 'transparent',
+        border: 'none',
+        color: 'var(--mat-sys-on-surface-variant)',
+      },
+      '&.cm-merge-a .cm-changedLine, & .cm-deletedChunk': {
+        backgroundColor:
+          'light-dark(rgb(180 60 40 / 10%), rgb(255 120 100 / 12%))',
+      },
+      '&.cm-merge-b .cm-changedLine': {
+        backgroundColor:
+          'light-dark(rgb(30 130 60 / 10%), rgb(120 230 150 / 12%))',
+      },
+      // Inserted text is underlined and deleted text is struck through, so the
+      // two are told apart without colour.
+      '&.cm-merge-b .cm-changedText': { textDecoration: 'underline' },
+      '&.cm-merge-a .cm-changedText, & .cm-deletedChunk .cm-deletedText': {
+        textDecoration: 'line-through',
+      },
+    }),
+  ];
   return theme;
 }
 
