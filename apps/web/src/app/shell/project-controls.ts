@@ -9,9 +9,10 @@ export const PHONE_QUERY =
 /**
  * The controls the project pages share (SHL-29). A page includes this string in its component styles, so its
  * fields and focus rings look like every other page's. The colours are Material's system tokens, so light and dark
- * follow the theme. The buttons are Material buttons (`mat-stroked-button` and the like), which bring their own
- * states; these rules size and outline the controls that are not Material: the fields, and the touch targets of
- * any Material control on a phone. Phone fields are 16 px, so a phone does not zoom on focus.
+ * follow the theme. The buttons are Material buttons (`matButton`), which bring their own states; these rules size
+ * and outline the controls that are not Material: the fields, and the phone height of the button toggles. The phone
+ * text size (16 px for fields, so a phone does not zoom on focus) and the 44 px height of Material buttons and
+ * switches are app-wide rules in `styles.css` (SHL-28), so they are not repeated here.
  *
  * Selectors are kept simple (no `:is()` or comma lists inside `:not()`), because Angular's emulated encapsulation
  * rewrites each selector of a component's styles.
@@ -50,10 +51,8 @@ export const PROJECT_CONTROL_STYLES = `
     textarea,
     input:not([type='checkbox']):not([type='radio']):not([type='range']) {
       min-height: 44px;
-      font-size: 16px;
     }
 
-    .mat-mdc-button-base,
     mat-button-toggle {
       min-height: 44px;
     }
