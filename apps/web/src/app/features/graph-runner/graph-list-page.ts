@@ -13,6 +13,7 @@ import {
   API_CLIENT,
   DeviceClassService,
   SSE_CLIENT,
+  PHONE_QUERY,
   PROJECT_CONTROL_STYLES,
 } from '../../shell';
 import {
@@ -65,6 +66,15 @@ interface GraphRow {
       @media (min-width: 600px) {
         :host {
           padding: 24px;
+        }
+      }
+
+      /* A story map is a touch target on a phone: its name is a 44 px row. */
+      @media ${PHONE_QUERY} {
+        a {
+          display: inline-flex;
+          align-items: center;
+          min-height: 44px;
         }
       }
     `,
