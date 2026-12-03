@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { AboutPanel } from './about-panel';
+import { PageFrame } from './page-frame';
 
 /**
  * The About page at `/about`: the version, revision and health, and the keyboard shortcuts. It is the
@@ -7,16 +8,14 @@ import { AboutPanel } from './about-panel';
  */
 @Component({
   selector: 'app-about-page',
-  imports: [AboutPanel],
-  styles: `
-    :host {
-      display: block;
-      padding: 16px;
-    }
-  `,
+  imports: [AboutPanel, PageFrame],
   template: `
-    <h2>About and shortcuts</h2>
-    <app-about-panel />
+    <app-page-frame
+      heading="About and shortcuts"
+      help="This install's version and health, and the keyboard shortcuts."
+    >
+      <app-about-panel />
+    </app-page-frame>
   `,
 })
 export class AboutPage {}

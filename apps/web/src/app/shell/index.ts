@@ -25,3 +25,4 @@ export type {
 } from './tool-call-view';
 export { unsavedTextGuard } from './unsaved-text';
 export { EditorLayout } from './editor-layout';
+export { PageFrame } from './page-frame';

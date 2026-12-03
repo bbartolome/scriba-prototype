@@ -126,7 +126,7 @@ describe('/providers route', () => {
     await vi.waitFor(
       () => {
         fixture.detectChanges();
-        expect(root.querySelector('h2')?.textContent?.trim()).toBe('AI models');
+        expect(root.querySelector('h1')?.textContent?.trim()).toBe('AI models');
       },
       { timeout: 5000 },
     );
@@ -185,8 +185,8 @@ describe('/providers route', () => {
       },
       { timeout: 5000 },
     );
-    expect(pageOf().querySelector('h2')?.textContent?.trim()).toBe('AI models');
-    expect(pageOf().querySelector('h2 + p')?.textContent?.trim()).toBe(
+    expect(pageOf().querySelector('h1')?.textContent?.trim()).toBe('AI models');
+    expect(pageOf().querySelector('h1 + p')?.textContent?.trim()).toBe(
       'Connect the AI that helps you write.',
     );
     expect(pageOf().querySelectorAll('select')).toHaveLength(1);

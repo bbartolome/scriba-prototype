@@ -33,7 +33,7 @@ import { API_CLIENT } from './tokens';
   `,
   template: `
     <section aria-labelledby="about-heading">
-      <h3 id="about-heading">About Scriba</h3>
+      <h2 id="about-heading">About Scriba</h2>
       <dl>
         <dt>Version</dt>
         <dd>
@@ -60,7 +60,7 @@ import { API_CLIENT } from './tokens';
           }
         </dd>
       </dl>
-      <h4>Keyboard shortcuts</h4>
+      <h3>Keyboard shortcuts</h3>
       <ul>
         <li>Ctrl+K (Cmd+K on a Mac): Go anywhere, to find a page or a book</li>
         <li>Alt+[ and Alt+]: previous and next place (Option on a Mac)</li>
