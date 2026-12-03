@@ -248,7 +248,11 @@ test('criterion 1: axe finds no serious violation in the Shell, in light and dar
           exact: true,
         });
         await expect(palette).toBeVisible();
-        // The dialog scales in for a moment; axe must read it once the opening animation has ended.
+        // The palette's code loads on its first open, and the dialog then scales in. Axe must read it once
+        // the dialog is open and its opening animation has ended.
+        await expect(
+          page.locator('mat-dialog-container.mdc-dialog--open'),
+        ).toHaveCount(1);
         await expect(page.locator('.mdc-dialog--opening')).toHaveCount(0);
         await scan(page, `palette ${theme} ${viewport.width}`, [
           '[role="dialog"][aria-label="Go anywhere"]',

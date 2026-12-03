@@ -549,6 +549,29 @@ test.describe('pwa', () => {
       await page.goto(`${server.url}/`);
       await waitForController(page);
 
+      // The service worker prefetches the app's files after it takes control. Going offline before every
+      // file is in its cache would make the reload fail for reasons that are not the feature under test, so
+      // wait until each file the manifest lists is cached.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(async () => {
+              const manifest = await (
+                await fetch('/ngsw.json?ngsw-bypass')
+              ).json();
+              const urls: string[] = manifest.assetGroups[0].urls;
+              const name = (await caches.keys()).find((n) =>
+                n.includes(':assets:app:cache'),
+              );
+              if (!name) return urls.length;
+              const cache = await caches.open(name);
+              const hits = await Promise.all(urls.map((u) => cache.match(u)));
+              return hits.filter((hit) => hit === undefined).length;
+            }),
+          { timeout: 60_000 },
+        )
+        .toBe(0);
+
       // The server destroys every new socket, as a network failure does.
       server.setDown(true);
       await page.reload();
@@ -558,6 +581,14 @@ test.describe('pwa', () => {
       await expect(page.getByText('Server unreachable')).toBeVisible({
         timeout: 30_000,
       });
+      // The Studio setup menu's panel is a lazy chunk, so it must come from the cache offline too.
+      await page
+        .getByRole('button', { name: 'Studio setup', exact: true })
+        .click();
+      await expect(
+        page.getByRole('menu', { name: 'Studio setup', exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press('Escape');
     } finally {
       await server.close();
       await rm(workRoot, { recursive: true, force: true });
