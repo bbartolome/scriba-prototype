@@ -292,6 +292,19 @@ for (const [name, viewport] of [
       await back.click();
       await expect(preview).not.toHaveClass(/open/);
       await expect(tree).toBeFocused();
+
+      // An open draft shows its version history, and that reads above the list (SHL-29 rework): the file, its
+      // history, then the list.
+      await tree.getByRole('link', { name: 'ch1.md', exact: true }).click();
+      const history = page.locator('app-files-page app-version-history');
+      await expect(
+        history.getByRole('heading', { name: 'Version history', exact: true }),
+      ).toBeVisible();
+      const top = async (locator: Locator): Promise<number> =>
+        (await locator.boundingBox())?.y ?? Number.NaN;
+      // In landscape the three share a row, so the order is checked as the tops: none is below the list's top.
+      expect(await top(preview)).toBeLessThanOrEqual(await top(history));
+      expect(await top(history)).toBeLessThanOrEqual(await top(tree));
       expect(errors).toEqual([]);
     });
 
@@ -428,7 +441,8 @@ for (const [name, viewport] of [
 }
 
 // The screenshots of the review (SHL_29_SHOTS): files, manuscript, review with a suggestion open, the story maps list,
-// and an empty book's Home and writing view, in light and dark, at a phone and a desktop. Each image is a full page.
+// the canvas, and an empty book's Home and writing view, in light and dark, at a phone and a desktop. Each image is a
+// full page.
 for (const scheme of ['light', 'dark'] as const) {
   for (const [size, viewport] of [
     ['390x844', PHONE],
@@ -507,6 +521,16 @@ for (const scheme of ['light', 'dark'] as const) {
         ).toBeVisible();
         await shot('story-maps');
 
+        // The canvas's palette, controls and canvas, as a user sees them (SHL-29 rework). A phone has no canvas page
+        // (the story maps are for a tablet or larger), so the shot is at the desktop size only.
+        if (size === '1280x800') {
+          await page.goto(`/projects/${id}/graphs/${GRAPH}`);
+          await expect(
+            page.locator('[data-node="chapter-notes"]'),
+          ).toBeVisible();
+          await shot('canvas');
+        }
+
         await activate(page, 'shl29-shots-empty');
         await expect(
           page.getByText('Your book has no chapters yet.', { exact: false }),
@@ -553,7 +577,10 @@ test.describe('an empty book, on a phone', () => {
     ).toHaveCount(0);
     const ask = page.getByRole('link', { name: 'Ask for the first chapter' });
     await expectReachable(ask);
-    await expect(ask).toHaveAttribute('href', `/projects/${id}/write`);
+    await expect(ask).toHaveAttribute(
+      'href',
+      `/projects/${id}/write?ask=first-chapter`,
+    );
     expect(misses(await controlsOf(page, 'app-home-page'), true)).toEqual([]);
 
     // A model at the mock scenario, made the app default, as the journey spec does (it never reaches a real model).
@@ -580,11 +607,10 @@ test.describe('an empty book, on a phone', () => {
     });
     expect(defaulted.status()).toBe(200);
 
-    // The writing view's empty state: the request goes in the message box, and the author sends it.
-    await page.goto(`/projects/${id}/write`);
-    await page
-      .getByRole('button', { name: 'Ask for the first chapter', exact: true })
-      .click();
+    // Home's link: the request is in the message box when the writing view opens, and the author sends it. The page
+    // is loaded again first, so Home reads the model that was just made the default.
+    await page.goto(`/projects/${id}`);
+    await page.getByRole('link', { name: 'Ask for the first chapter' }).click();
     const intent = page.getByRole('textbox', { name: 'Intent', exact: true });
     await expect(intent).toHaveValue(
       /^Write the first chapter of "First book" as a new Markdown file in the drafts folder/,
