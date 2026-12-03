@@ -198,8 +198,9 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
         color: var(--mat-sys-on-surface-variant);
       }
 
+      /* A phone's All files and Check grounding sit side by side or wrap, 8 px apart (SHL-29 rework). */
       .back {
-        margin-bottom: 8px;
+        margin: 0 8px 8px 0;
       }
 
       .check {
@@ -224,7 +225,12 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
      * class, so a tap on the list brings the file to the top, where the author reads it.
      */
       @media ${PHONE_QUERY} {
+        /* The open file, then its version history, then the list (SHL-29 rework): the history reads with the file. */
         .preview.open {
+          order: -2;
+        }
+
+        .preview.open ~ app-version-history {
           order: -1;
         }
 
