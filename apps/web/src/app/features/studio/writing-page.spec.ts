@@ -562,4 +562,69 @@ describe('the writing view on a phone', () => {
       Element.prototype.scrollIntoView = original;
     }
   });
+
+  it('W20 Escape closes the sheet from the page, and the page behind does not scroll while the sheet is open', async () => {
+    const { providers } = setUp();
+    const harness = await renderRoute('/projects/b1/write', providers);
+    await vi.waitFor(() => {
+      expect(outlineOf(harness)).toHaveLength(2);
+    }, LOAD_WAIT);
+    await tick(harness);
+
+    buttonNamed(rootOf(harness), 'Ask').click();
+    await tick(harness);
+    const aside = assistantOf(harness);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Focus is on the page, not in the sheet (as after a Send or a tap on plain text): Escape still closes it.
+    document.body.focus();
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await tick(harness);
+    expect(aside.hasAttribute('hidden')).toBe(true);
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('W21 focus that leaves the open sheet for nothing comes back to the sheet', async () => {
+    const { providers } = setUp();
+    const harness = await renderRoute('/projects/b1/write', providers);
+    await vi.waitFor(() => {
+      expect(outlineOf(harness)).toHaveLength(2);
+    }, LOAD_WAIT);
+    await tick(harness);
+
+    buttonNamed(rootOf(harness), 'Ask').click();
+    await tick(harness);
+    const aside = assistantOf(harness);
+    expect(aside.getAttribute('tabindex')).toBe('-1');
+
+    // A tap on plain text moves the focus to the page: the sheet takes it back.
+    buttonNamed(aside, 'Close').blur();
+    await tick(harness);
+    expect(document.activeElement).toBe(aside);
+    expect(aside.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('W22 the page scroll is restored to its own setting when the sheet closes', async () => {
+    const { providers } = setUp();
+    document.body.style.overflow = 'auto';
+    try {
+      const harness = await renderRoute('/projects/b1/write', providers);
+      await vi.waitFor(() => {
+        expect(outlineOf(harness)).toHaveLength(2);
+      }, LOAD_WAIT);
+      await tick(harness);
+
+      buttonNamed(rootOf(harness), 'Ask').click();
+      await tick(harness);
+      expect(document.body.style.overflow).toBe('hidden');
+
+      buttonNamed(assistantOf(harness), 'Close').click();
+      await tick(harness);
+      expect(document.body.style.overflow).toBe('auto');
+    } finally {
+      document.body.style.overflow = '';
+    }
+  });
 });

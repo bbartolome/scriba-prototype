@@ -1,5 +1,7 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { DOCUMENT } from '@angular/common';
 import {
+  afterEveryRender,
   afterNextRender,
   afterRenderEffect,
   Component,
@@ -61,6 +63,10 @@ function messageOf(error: unknown): string {
     RouterLink,
     ShellSkeleton,
   ],
+  // Escape reaches the page whatever has the focus, so it still closes the phone's sheet after a Send or a tap.
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+  },
   styles: `
     :host {
       display: block;
@@ -439,13 +445,15 @@ function messageOf(error: unknown): string {
       }
 
       <aside
+        #sheet
         class="assistant"
         aria-labelledby="assistant-title"
         [attr.role]="phone() ? 'dialog' : null"
         [attr.aria-modal]="phone() ? 'true' : null"
+        [attr.tabindex]="phone() ? -1 : null"
         [cdkTrapFocus]="phone() && sheetOpen()"
         [hidden]="(focus() && !phone()) || (phone() && !sheetOpen())"
-        (keydown.escape)="closeSheet()"
+        (focusout)="keepFocus($event)"
       >
         <div class="assistant-head">
           <h2 id="assistant-title">Assistant</h2>
@@ -498,10 +506,14 @@ export class WritingPage {
   private readonly devices = inject(DeviceClassService);
   private readonly route = inject(ActivatedRoute);
   private readonly projectId = inject(ActiveProjectSignal).projectId;
+  private readonly document = inject(DOCUMENT);
   private readonly askButton =
     viewChild<ElementRef<HTMLButtonElement>>('askButton');
   private readonly closeButton =
     viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+  private readonly sheetElement = viewChild<ElementRef<HTMLElement>>('sheet');
+  /** The page's scroll setting before the open sheet locked it. Undefined while the page is not locked. */
+  private savedOverflow: string | undefined;
 
   protected readonly phone = computed(
     () => this.devices.deviceClass() === 'phone',
@@ -607,6 +619,18 @@ export class WritingPage {
         this.readText(this.projectId(), this.current());
       });
 
+    // Send disables its button, and the focus it held goes to the page: after each render it returns to the open sheet.
+    afterEveryRender(
+      () => {
+        const active = this.document.activeElement;
+        if (active === null || active === this.document.body) {
+          this.focusSheet();
+        }
+      },
+      { injector: this.injector },
+    );
+    this.destroyRef.onDestroy(() => this.unlockScroll());
+
     // On a phone the selected chapter chip is kept in view as the chapter changes.
     afterRenderEffect(() => {
       const path = this.current();
@@ -631,21 +655,51 @@ export class WritingPage {
     this.readText(this.projectId(), this.current());
   }
 
-  /** Opens the phone's assistant sheet, with focus on its Close button. */
+  /** Escape closes the phone's sheet, wherever the focus is. */
+  protected onEscape(): void {
+    if (this.phone()) this.closeSheet();
+  }
+
+  /** Opens the phone's assistant sheet, with focus on its Close button. The page behind does not scroll. */
   protected openSheet(): void {
     this.sheetOpen.set(true);
+    this.lockScroll();
     afterNextRender(() => this.closeButton()?.nativeElement.focus(), {
       injector: this.injector,
     });
   }
 
-  /** Closes the phone's assistant sheet and returns focus to the Ask button. */
+  /** Closes the phone's assistant sheet, returns focus to the Ask button, and lets the page scroll again. */
   protected closeSheet(): void {
     if (!this.sheetOpen()) return;
     this.sheetOpen.set(false);
+    this.unlockScroll();
     afterNextRender(() => this.askButton()?.nativeElement.focus(), {
       injector: this.injector,
     });
+  }
+
+  /** Focus that leaves the open sheet for nothing (a tap on plain text) comes back to the sheet. */
+  protected keepFocus(event: FocusEvent): void {
+    if (event.relatedTarget === null) this.focusSheet();
+  }
+
+  private focusSheet(): void {
+    if (!this.phone() || !this.sheetOpen()) return;
+    this.sheetElement()?.nativeElement.focus();
+  }
+
+  private lockScroll(): void {
+    if (this.savedOverflow !== undefined) return;
+    const body = this.document.body;
+    this.savedOverflow = body.style.overflow;
+    body.style.overflow = 'hidden';
+  }
+
+  private unlockScroll(): void {
+    if (this.savedOverflow === undefined) return;
+    this.document.body.style.overflow = this.savedOverflow;
+    this.savedOverflow = undefined;
   }
 
   /** Reads the text of a chapter. The previous read is dropped, and a reply for another chapter is not kept. */

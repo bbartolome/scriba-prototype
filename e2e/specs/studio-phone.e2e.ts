@@ -65,12 +65,19 @@ async function activate(page: Page): Promise<void> {
   const row = page.locator('li').filter({
     has: page.locator('code', { hasText: new RegExp(`^${PROJECT}$`) }),
   });
+  // The row says Active once the active project is read, and until then it has a Switch button. An earlier test
+  // of this file may have made the project active already, and then it has no Switch button.
   const switchButton = row.getByRole('button', {
     name: 'Switch',
     exact: true,
   });
-  await expectReachable(switchButton);
-  await switchButton.click();
+  await expect(switchButton.or(row.getByText(/\bActive\b/))).toBeVisible();
+  if (await switchButton.isVisible()) {
+    await expectReachable(switchButton);
+    await switchButton.click();
+  } else {
+    await page.goto(`/projects/${PROJECT}/home`);
+  }
   await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/home$`));
 }
 
@@ -238,7 +245,20 @@ test.describe('a landscape phone (844 by 390, touch)', () => {
     expect(await isUncovered(close)).toBe(true);
     await expectNoSidewaysScroll(page);
 
+    // While the sheet is open the page behind it does not scroll.
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe(
+      'hidden',
+    );
+
+    // A tap on plain text in the sheet moves focus to the page: focus comes back to the sheet, and Escape still
+    // closes it.
+    await sheet.getByRole('heading', { name: 'Assistant', exact: true }).tap();
+    await expect(sheet).toBeFocused();
+
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
+    expect(await page.evaluate(() => document.body.style.overflow)).not.toBe(
+      'hidden',
+    );
   });
 });
