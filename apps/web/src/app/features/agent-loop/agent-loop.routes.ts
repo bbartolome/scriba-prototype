@@ -5,3 +5,6 @@ import { ChatPage } from './chat-page';
 export const chatRoutes: Routes = [
   { path: '', pathMatch: 'full', component: ChatPage },
 ];
+
+// The assistant panel, for a view that embeds the chat (the writing view). It is the same chat as the page.
+export { ChatPanel, type ChatDraft } from './chat-panel';
