@@ -256,15 +256,19 @@ function messageOf(error: unknown): string {
       .assistant {
         position: fixed;
         inset-inline: 0;
+        top: auto;
         bottom: 0;
         z-index: 30;
         display: flex;
         flex-direction: column;
         gap: 8px;
+        box-sizing: border-box;
         max-height: 88dvh;
         padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
         border-radius: 20px 20px 0 0;
         background: var(--mat-sys-surface-container-high);
+        /* The embedded chat's composer takes the sheet's colour, so it does not show as a second panel. */
+        --chat-composer-surface: var(--mat-sys-surface-container-high);
         box-shadow: 0 -8px 30px #0005;
         overflow: auto;
         overscroll-behavior: contain;

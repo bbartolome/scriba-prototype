@@ -240,6 +240,10 @@ function checkedOf(event: Event): boolean {
       width: 100%;
       resize: vertical;
     }
+    /* Embedded in the writing view, the message box is at least 16 px, so iOS does not zoom when it is focused. */
+    .chat.embedded textarea {
+      font-size: 1rem;
+    }
     .conversations ul {
       display: flex;
       flex-wrap: wrap;
@@ -274,7 +278,8 @@ function checkedOf(event: Event): boolean {
       display: grid;
       gap: 0.5rem;
       padding: 0.75rem 0;
-      background: var(--mat-sys-surface);
+      /* A host (the writing view's phone sheet) can set --chat-composer-surface to match its own colour. */
+      background: var(--chat-composer-surface, var(--mat-sys-surface));
     }
     .actions {
       display: flex;
