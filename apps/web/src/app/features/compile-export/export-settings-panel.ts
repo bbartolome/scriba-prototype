@@ -184,6 +184,7 @@ function valuesOf(settings: ExportSettings): Values {
               />
               <button
                 type="button"
+                matButton="outlined"
                 [disabled]="!canCopy(format)"
                 (click)="copyDefault(format)"
               >

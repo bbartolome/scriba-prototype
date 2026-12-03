@@ -97,6 +97,7 @@ function restoreMessage(id: string): string {
                 } @else {
                   <button
                     type="button"
+                    matButton="outlined"
                     [attr.aria-label]="'Restore ' + snapshot.id"
                     [disabled]="!editable()"
                     (click)="restore(snapshot)"
