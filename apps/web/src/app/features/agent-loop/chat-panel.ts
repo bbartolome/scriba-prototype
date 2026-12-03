@@ -265,8 +265,9 @@ function checkedOf(event: Event): boolean {
     .chat.embedded textarea {
       font-size: 1rem;
     }
-    /* On a phone the message box of the full chat page is 16 px too, for the same reason (the global phone rule does not reach a component's font). */
-    @media (max-width: 599px) {
+    /* On a phone (the device class of styles.css, landscape phones included) the message box of the full chat page is 16 px too: the global rule does not reach a component's font. */
+    @media (max-width: 599.98px) and (orientation: portrait),
+      (max-width: 959.98px) and (orientation: landscape) {
       textarea {
         font-size: 16px;
       }

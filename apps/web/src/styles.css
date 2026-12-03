@@ -37,9 +37,11 @@
 /*
  * Phone rules (SHL-28, brief: phone first-class). Text fields are 16 px, so a phone does not zoom on focus and
  * the text is the size the page was designed for. Material buttons and switches are at least 44 px tall, the
- * touch target the guided screens promise. Only the phone width is changed.
+ * touch target the guided screens promise. The query is the CDK's Handset breakpoint (device-class.ts), so a
+ * landscape phone (844 by 390) gets the same rules as a portrait one.
  */
-@media (max-width: 599px) {
+@media (max-width: 599.98px) and (orientation: portrait),
+  (max-width: 959.98px) and (orientation: landscape) {
   input,
   select,
   textarea {
