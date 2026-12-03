@@ -60,51 +60,57 @@ Each step change moves focus to the new step's heading. Opening the edit form mo
 
 ## Capability inventory
 
-Today's screen, before this unit. "Test today" is the spec that covered the capability before this unit; "(new)" marks a capability no spec reached. The "Where now" and "Test now" columns are filled in when the unit is done.
+Today's screen, before this unit. "Test today" is the spec that covered the capability before this unit; "(new)" marks a capability no spec reached. The "Where now" and "Test now" columns are filled in at the end of the unit.
 
-| # | Capability | Where today | Test today |
-|---|---|---|---|
-| I1 | Provider rows: id, model, key state with the masked last four, Edit, Delete | `providers-panel.ts` rows | providers-panel C1, E4, E8 |
-| I2 | The default is marked "Default" | `providers-panel.ts` rows | providers-panel E5; providers-route R3; e2e providers-phone |
-| I3 | Provider list loading state ("Loading providers...") and failed read with Try again | `providers-panel.ts` | (new) |
-| I4 | App default select: providers listed, "No default" for none or a dangling default, a choice posts it with an empty model, a refused change reverts | `providers-panel.ts` `chooseDefault` | providers-panel E5, C3 |
-| I5 | App default read failure with Try again | `providers-panel.ts` | (new) |
-| I6 | Presets read failure with Try again | `providers-panel.ts` | (new) |
-| I7 | Add from each preset (Ollama, LM Studio, OpenAI, OpenRouter): prefilled address and defaults, key field when the preset needs a key | `providers-panel.ts`, `provider-form.ts` | providers-panel C1 (OpenRouter); (new) for the others |
-| I8 | Add another server: a name is required and must hold a letter or digit | `provider-form.ts` | providers-panel E1; (new) for the name message |
-| I9 | Add a keyless provider | `provider-form.ts` | (new) |
-| I10 | Edit: base URL, model, temperature, context length, max tokens, timeout, retries saved as numbers; the reply replaces the row | `provider-form.ts` `save` | providers-panel E2 |
-| I11 | Validation: base URL, each number, each whole-number minimum, the name, the required key; Save disabled while invalid | `provider-form.ts` `problems` | providers-panel E3; (new) for each message |
-| I12 | Key: set state, masked hint, Replace (a second press hides the input and clears it), Remove (the model list is read again) | `key-field.ts`, `provider-form.ts` | providers-panel E4, C1 |
-| I13 | Key save failure after a create: message, the form in edit mode, retry | `provider-form.ts` `afterSave` | providers-panel E6 |
-| I14 | Model picker: dropdown with Automatic and the models; a stored model the list does not name is kept as "(not listed)"; loading; unsaved note; empty-list note; failed list with message and Try again; Ollama pull note | `model-picker.ts`, `provider-form.ts` | providers-panel C2a, C2b, E7; connection-test C2 |
-| I15 | Ollama context note under the context field | `provider-form.ts` | connection-test C2 |
-| I16 | Connection test: saved id (stored key) or draft before save, the typed key only in that request; staged rows; failure message and hint; latency; model count; testing state; saved-settings note | `provider-form.ts` `test`, `connection-test-result.ts` | connection-test C1, E1; (new) for the passed text and the latency line |
-| I17 | Save and Close buttons; "Saved." status after a save that went through | `provider-form.ts` | providers-panel C1, E2 |
-| I18 | Delete: confirmation with the key note, Cancel, 409 "Pick another default first.", 404 message and a reload, other failure message | `providers-panel.ts` `confirmDelete`, `deleteFailed` | providers-panel C3, E8; (new) for Cancel and the generic failure |
-| I19 | No key shown anywhere: text, input values, storage, URL | all | providers-panel C1 (`expectNoKeyInPage`) |
-| I20 | "This project" section: hidden with no active book; "Model in use" with its source; the warning; save and clear of the project's model; refresh on project switch and reconcile tick | `project-model-panel.ts` | project-model-panel M1, M2 |
-| I21 | "This project" read failures (active book, provider list, effective model) | `project-model-panel.ts` | (new) |
-| I22 | The panel in a bare host with no settings or providers route, with no settings link | `providers-panel.ts` | providers-host C4a, C4b |
-| I23 | The /providers route: menu item, page title, app default at 390 by 844 | `providers.routes.ts`, `providers-page.ts` | providers-route R1, R2, R3; e2e providers-phone |
-| I24 | The panel in the setup wizard's providers step, with Skip and Continue | `setup-auth/step-body.ts` | setup-page and providers-step specs stub the panel; e2e setup-phone and journey run the real panel |
-| I25 | The panel in the settings page | `setup-auth/settings-page.ts` | settings-page spec stubs the panel (new: a real-panel check) |
-| I26 | Connection test result hints shown, the server's hint left out while the pull note is on screen | `connection-test-result.ts` | connection-test C1, C2 |
+| # | Capability | Where today | Where now | Test today | Test now |
+|---|---|---|---|---|---|
+| I1 | Provider rows: id, model, key state with the masked last four, Edit, Delete | `providers-panel.ts` rows | `providers-panel.ts` (rows); `provider-form.ts`; `key-field.ts` | providers-panel C1, E4, E8 | `providers-panel` C1, E4, E8 |
+| I2 | The default is marked "Default" | `providers-panel.ts` rows | `providers-panel.ts` (badge) | providers-panel E5; providers-route R3; e2e providers-phone | `providers-panel` E5; `providers-route` R3; e2e `providers-phone` |
+| I3 | Provider list loading state ("Loading providers...") and failed read with Try again | `providers-panel.ts` | `providers-panel.ts` (list read and states); `providers-store.ts` | (new) | `providers-capabilities` I3 (loading; failed read with Try again) |
+| I4 | App default select: providers listed, "No default" for none or a dangling default, a choice posts it with an empty model, a refused change reverts | `providers-panel.ts` `chooseDefault` | `providers-panel.ts` (`chooseDefault`) | providers-panel E5, C3 | `providers-panel` E5, E8; `providers-route` R3 |
+| I5 | App default read failure with Try again | `providers-panel.ts` | `providers-panel.ts` (app default read and Try again) | (new) | `providers-capabilities` I5 |
+| I6 | Presets read failure with Try again | `providers-panel.ts` | `guided-add.ts` (presets read and Try again) | (new) | `providers-capabilities` I6 |
+| I7 | Add from each preset (Ollama, LM Studio, OpenAI, OpenRouter): prefilled address and defaults, key field when the preset needs a key | `providers-panel.ts`, `provider-form.ts` | `guided-add.ts` (cards, `next`, `cardAbout`) | providers-panel C1 (OpenRouter); (new) for the others | `guided-add` (prefill; Ollama); `providers-capabilities` I7 (each preset); `providers-panel` C1 (OpenRouter) |
+| I8 | Add another server: a name is required and must hold a letter or digit | `provider-form.ts` | `guided-add.ts` (name problem) | providers-panel E1; (new) for the name message | `guided-add` (name problem after Next); `providers-panel` E1 |
+| I9 | Add a keyless provider | `provider-form.ts` | `guided-add.ts` (`saveKey` skipped without a key) | (new) | `guided-add` (Ollama needs no key) |
+| I10 | Edit: base URL, model, temperature, context length, max tokens, timeout, retries saved as numbers; the reply replaces the row | `provider-form.ts` `save` | `provider-form.ts` (`save`); `provider-fields.ts` | providers-panel E2 | `providers-panel` E2 |
+| I11 | Validation: base URL, each number, each whole-number minimum, the name, the required key; Save disabled while invalid | `provider-form.ts` `problems` | `provider-form.ts` (`problems`); `advanced-settings.ts`; `guided-add.ts` | providers-panel E3; (new) for each message | `providers-capabilities` I11; `providers-panel` E3; `guided-add` (key message) |
+| I12 | Key: set state, masked hint, Replace (a second press hides the input and clears it), Remove (the model list is read again) | `key-field.ts`, `provider-form.ts` | `key-field.ts`; `provider-form.ts` (`removeKey`) | providers-panel E4, C1 | `providers-panel` C1, E4 |
+| I13 | Key save failure after a create: message, the form in edit mode, retry | `provider-form.ts` `afterSave` | `provider-form.ts` (`afterSave`); `guided-add.ts` (`saveKey`, `save`) | providers-panel E6 | `providers-panel` E6 (guided retry); `providers-capabilities` I13 (edit form); `guided-add` (failed create and default) |
+| I14 | Model picker: dropdown with Automatic and the models; a stored model the list does not name is kept as "(not listed)"; loading; unsaved note; empty-list note; failed list with message and Try again; Ollama pull note | `model-picker.ts`, `provider-form.ts` | `model-picker.ts`; `provider-form.ts` (`requestModels`) | providers-panel C2a, C2b, E7; connection-test C2 | `providers-panel` C2a, C2b, E7; `connection-test` C2 |
+| I15 | Ollama context note under the context field | `provider-form.ts` | `provider-form.ts`; `guided-add.ts` (Ollama notes); `advanced-settings.ts` | connection-test C2 | `connection-test` C2 (edit form and guided step 3); `guided-add` (Ollama notes) |
+| I16 | Connection test: saved id (stored key) or draft before save, the typed key only in that request; staged rows; failure message and hint; latency; model count; testing state; saved-settings note | `provider-form.ts` `test`, `connection-test-result.ts` | `provider-form.ts` (`test`); `guided-add.ts` (`test`); `connection-test-result.ts` | connection-test C1, E1; (new) for the passed text and the latency line | `connection-test` C1, E1; `guided-add` (draft test, failed test); `providers-capabilities` I16 |
+| I17 | Save and Close buttons; "Saved." status after a save that went through | `provider-form.ts` | `provider-form.ts` (Save, Close, status) | providers-panel C1, E2 | `providers-panel` C1, E2 |
+| I18 | Delete: confirmation with the key note, Cancel, 409 "Pick another default first.", 404 message and a reload, other failure message | `providers-panel.ts` `confirmDelete`, `deleteFailed` | `providers-panel.ts` (`confirmDelete`, `deleteFailed`) | providers-panel C3, E8; (new) for Cancel and the generic failure | `providers-panel` C3, E8; `providers-capabilities` I18 |
+| I19 | No key shown anywhere: text, input values, storage, URL | all | all: `key-field.ts`, `provider-form.ts`, `providers-store.ts` | providers-panel C1 (`expectNoKeyInPage`) | `providers-panel` C1 (`expectNoKeyInPage`), E6 |
+| I20 | "This project" section: hidden with no active book; "Model in use" with its source; the warning; save and clear of the project's model; refresh on project switch and reconcile tick | `project-model-panel.ts` | `project-model-panel.ts` | project-model-panel M1, M2 | `project-model-panel` M1, M2 (unchanged) |
+| I21 | "This project" read failures (active book, provider list, effective model) | `project-model-panel.ts` | `project-model-panel.ts` (reads and errors) | (new) | `providers-capabilities` I21 (active read only; see the open item) |
+| I22 | The panel in a bare host with no settings or providers route, with no settings link | `providers-panel.ts` | `providers-panel.ts` (no settings link) | providers-host C4a, C4b | `providers-host` C4a, C4b |
+| I23 | The /providers route: menu item, page title, app default at 390 by 844 | `providers.routes.ts`, `providers-page.ts` | `providers.routes.ts`; `providers-page.ts` (heading and line) | providers-route R1, R2, R3; e2e providers-phone | `providers-route` R1, R2, R3; e2e `providers-phone` |
+| I24 | The panel in the setup wizard's providers step, with Skip and Continue | `setup-auth/step-body.ts` | `setup-auth/step-body.ts` (embeds the panel) | setup-page and providers-step specs stub the panel; e2e setup-phone and journey run the real panel | `setup-page` and providers-step specs stub the panel; e2e `setup-phone` C3 and `journey` run the real panel |
+| I25 | The panel in the settings page | `setup-auth/settings-page.ts` | `setup-auth/settings-page.ts` (embeds the panel) | settings-page spec stubs the panel (new: a real-panel check) | `settings-page` spec stubs the panel; e2e `providers-phone` (settings test) |
+| I26 | Connection test result hints shown, the server's hint left out while the pull note is on screen | `connection-test-result.ts` | `connection-test-result.ts` | connection-test C1, C2 | `connection-test` C1, C2 |
 
 ## Acceptance criteria
-- [ ] The page heading reads "AI models" with the line "Connect the AI that helps you write." (the shell's menu label is unchanged)
-- [ ] The status banner shows "The assistant is connected" only after a check that reached the provider; "The assistant is not connected yet" with the next action for each of the four codes; "could not check" for any other failure; nothing for the loading state (`assistant-status.spec.ts`)
-- [ ] Check again re-reads the banner; each write re-reads it
-- [ ] The guided add flow is three steps with radio cards, native keyboard use, a hint under each field linked by `aria-describedby`, and focus moved to each step's heading
-- [ ] Test connection in step 2 tests the draft without saving, says it sends one "Hello" that may be billed, and shows the next action for its result
-- [ ] Save and use this saves the provider, its key and the app default; a failure after the provider exists says what was saved and retries without a duplicate (`guided-add.spec.ts`)
-- [ ] Save, keep the current default saves without changing the default
-- [ ] Each setting has its plain name with the technical term in brackets, the advanced group is folded in a details disclosure that opens for an invalid field, and each hint matches the API code
-- [ ] The model list notes that Automatic takes the provider's own first model, which may differ from the sorted first entry
-- [ ] The timeout hint no longer claims that a wait is capped at 300000 ms when a larger timeout is set
-- [ ] A non-secure page shows the "not encrypted" note next to the key field, in the guided flow and in the edit form
+- [x] The page heading reads "AI models" with the line "Connect the AI that helps you write." (the shell's menu label is unchanged)
+- [x] The status banner shows "The assistant is connected" only after a check that reached the provider; "The assistant is not connected yet" with the next action for each of the four codes; "could not check" for any other failure; nothing for the loading state (`assistant-status.spec.ts`)
+- [x] Check again re-reads the banner; each write re-reads it
+- [x] The guided add flow is three steps with radio cards, native keyboard use, a hint under each field linked by `aria-describedby`, and focus moved to each step's heading
+- [x] Test connection in step 2 tests the draft without saving, says it sends one "Hello" that may be billed, and shows the next action for its result
+- [x] Save and use this saves the provider, its key and the app default; a failure after the provider exists says what was saved and retries without a duplicate (`guided-add.spec.ts`)
+- [x] Save, keep the current default saves without changing the default
+- [x] Each setting has its plain name with the technical term in brackets, the advanced group is folded in a details disclosure that opens for an invalid field, and each hint matches the API code
+- [x] The model list notes that Automatic takes the provider's own first model, which may differ from the sorted first entry
+- [x] The timeout hint no longer claims that a wait is capped at 300000 ms when a larger timeout is set
+- [x] A non-secure page shows the "not encrypted" note next to the key field, in the guided flow and in the edit form
 - [ ] Every row of the capability inventory has a test that reaches it (`providers-capabilities.spec.ts` and the specs named in the table)
-- [ ] The panel works in the setup wizard and the settings page
-- [ ] Phone (390 by 844) has no horizontal scroll, 16 px inputs and touch targets of at least 44 px; light and dark use `var(--mat-sys-*)`
-- [ ] Component styles stay under the 4 kB budget
+- [x] The panel works in the setup wizard and the settings page
+- [x] Phone (390 by 844) has no horizontal scroll, 16 px inputs and touch targets of at least 44 px; light and dark use `var(--mat-sys-*)`
+- [x] Component styles stay under the 4 kB budget
 - [ ] `npm run lint`, `npm test -w @bbartolome/scriba-web` and `NG_BUILD_MAX_WORKERS=1 npm run build` exit 0; `providers-phone` and the specs that reach the providers UI pass in e2e
+
+## Open at the end of the unit
+
+- **I21, the project section's reads.** The project section reads the active book, the provider list and the effective model through the same routes as the panel and the banner. The fake API keys replies by method and path, so a test cannot fail one of them alone. `providers-capabilities` I21 covers the active-book read. M1 and M2 cover the readouts and the refresh, not the failure replies of the other two reads, so those failures have no test yet.
+- **Keyboard use of the radio cards.** The cards are native radio inputs in one group, so the arrow keys move between them in a browser. No test drives the arrow keys; the phone and desktop e2e check reachability and the focus, not the key handling.
+- **Acceptance item "every row has a test".** Open until I21's two other reads have a test, as above.

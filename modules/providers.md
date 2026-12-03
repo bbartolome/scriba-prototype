@@ -1,6 +1,6 @@
 ## Model providers
 
-The module owns "talk to a model": one `openai-compatible` provider kind on the official `openai` SDK, an in-process streaming client with tool calls used by the Agent loop and the Tool registry, a provider registry in `settings.yaml` with keys only in a 0600 secrets file, zero-config Ollama seeding, model resolution (project override → app default → provider model → first listed), and the BYOK settings UI (also embedded by `/setup`).
+The module owns "talk to a model": one `openai-compatible` provider kind on the official `openai` SDK, an in-process streaming client with tool calls used by the Agent loop and the Tool registry, a provider registry in `settings.yaml` with keys only in a 0600 secrets file, zero-config Ollama seeding, model resolution (project override → app default → provider model → first listed), and the BYOK settings UI (also embedded by `/setup` and the settings page).
 
 ### Ordering
 
@@ -38,6 +38,16 @@ MPR-01 contract slice  ══> phase:contract
 - **`project.yaml` override** is defined by the Project store slice (PST-01) as `{providerId, model}`; it must match `ModelChoice` (type-level test in MPR-12). The Project store slice must not import `/providers`.
 - **Methods:** GET/HEAD never mutate; commands are POSTs. **No SSE events** in v1 (run-time model errors reach the author through the Agent loop's and Graph runner's events).
 - **Client interface types** (messages, stream events) are in-process TypeScript, not part of the HTTP slice. If they ever go on the wire, add them to `/providers` via expand–contract.
+
+### The AI models screen (SHL-27)
+- The `/providers` page is headed "AI models" with the line "Connect the AI that helps you write." Its panel is the same one the setup wizard's providers step and the settings page embed.
+- **Status banner.** It reads `GET /api/providers/effective-model`. "Connected" is claimed only after a check that reached the provider: a model the provider chose by listing (source `auto`) is already listed by that read; an explicit model is confirmed by listing the provider's models (no chat, so nothing is billed). Only `PROVIDER_NOT_CONFIGURED`, `PROVIDER_UNREACHABLE`, `PROVIDER_UNAUTHORIZED` and `PROVIDER_MODEL_NOT_FOUND` mean "not connected", each with its next action. Any other failure says the check could not run and claims nothing. "Check again" reads it once more, and each successful write through the providers store reads it again.
+- **Guided add.** Step 1 picks where the AI runs (a card for each preset, and "Another server"). Step 2 takes the address and the key. Its "Test connection" sends the draft and the key once, saves nothing, and says that the test sends one tiny message an online service may bill. Step 3 takes the model and saves: "Save and use this" runs the create, the key, then the app default; "Save, keep the current default" stops after the key. A failure says what was saved. A retry sends the update of the created provider, not a second create, and skips the steps that already succeeded.
+- **Automatic** means the first model the provider lists, in the provider's own order. The model dropdown is sorted by name, so its first entry can differ; the UI says so. The API is unchanged: resolution takes the first listed id unsorted, and the model list is sorted for display.
+- **Timeout** is used as the value given. `0` means 300000 ms (5 minutes), not no limit. A larger value is not capped.
+- **Context length** (`contextSize`) is the estimate the Agent loop trims replayed chat to; it is not sent to the provider. **Retries** apply only before any text arrives; the retry hint lists the failures that are retried.
+- **Insecure pages.** When `window.isSecureContext` is false, the key field carries a note that a key typed there travels unencrypted, linked to the field with `aria-describedby`.
+- **Edit form.** Every setting (base URL, model, creativity, longest reply, memory budget, patience, retries) and the key save in one update and then the key. The settings sit in a folded "Advanced settings" group, which opens when one of its fields is invalid.
 
 ### Testing principles
 - External behaviour only: HTTP responses, the stream events a caller receives, files on disk (contents and modes), and what the mock OpenAI server received (headers, body, attempt count). Never internal services or SDK internals.
