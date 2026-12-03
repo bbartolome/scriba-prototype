@@ -21,7 +21,7 @@ The pages that SHL-25 to SHL-28 did not restyle (Files, Manuscript, Review and S
 ## Decisions
 
 ### One set of controls
-- `PROJECT_CONTROL_STYLES` (`shell/project-controls.ts`) is a string of component styles that every project page includes in its own `styles` array. It sizes the fields (native `select`, `textarea` and text inputs) and gives every link, button, field and `tabindex` element a visible focus ring in `--mat-sys-primary`. On a phone it sets fields to 16 px and 44 px tall, and Material buttons and button toggles to at least 44 px. Light and dark follow `--mat-sys-*`. Each component keeps its own layout.
+- `PROJECT_CONTROL_STYLES` (`shell/project-controls.ts`) is a string of component styles that every project page includes in its own `styles` array. It sizes the fields (native `select`, `textarea` and text inputs) and gives every link, button, field and `tabindex` element a visible focus ring in `--mat-sys-primary`. On a phone it sets fields and button toggles to 44 px tall. The 16 px field text and the 44 px Material buttons and switches are the app-wide phone rules in `styles.css` (SHL-28), so the string does not repeat them. Light and dark follow `--mat-sys-*`. Each component keeps its own layout.
 - The buttons are Material buttons (`matButton`). The primary action of a section is `filled` (Run preflight, Save, Snapshot, Create, Run, Start, Accept), and the others are `outlined`. The version history's selected version is `filled`, so the selected state is visible.
 - Fields stay native elements, not `mat-form-field`. Their labels, keyboard behaviour and the specs that query them do not change.
 - The shared string is under the 4 kB component budget in each page that uses it. The canvas and the diff view are the largest users.
