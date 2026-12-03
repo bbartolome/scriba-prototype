@@ -552,17 +552,62 @@ describe('Or explore a sample', () => {
     ).length;
 
     type(field(root, 'title'), 'The Lighthouse');
+    // The page draws the typed title before the answer comes, as it does in the app; the reset then shows.
+    await settle(harness);
     submitForm(root, 'Create book');
     await settle(harness);
 
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-      'No project with that id was found in the library.',
+    // The book exists, so the page says so and points to its Open button; it is not reported as a failed create.
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.textContent).toContain(
+      'The Lighthouse was created, but it could not be opened: No project with that id was found in the library.',
     );
+    expect(field(root, 'title').value).toBe('');
     expect(
       doubles.api.requests.filter(
         (r) => r.method === 'GET' && r.path === PROJECTS_PATH,
       ).length,
     ).toBe(listsBefore + 1);
+    expect(TestBed.inject(Router).url).toBe('/projects');
+  });
+
+  it('says when a sample book was created but cannot be opened, and closes the sample form', async () => {
+    doubles.api.respond('POST', PROJECT_START_FROM_SAMPLE_PATH, {
+      id: 'my-sample',
+      title: 'My sample',
+      active: false,
+      status: 'ok',
+    });
+    doubles.api.fail(
+      'POST',
+      ACTIVE_PROJECT_PATH,
+      new ApiError(
+        500,
+        'PROJECT_NOT_FOUND',
+        'No project with that id was found in the library.',
+      ),
+    );
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    button(root, 'Start from this sample: Nonfiction').click();
+    await settle(harness);
+    type(sampleField(root, 'folderName'), 'my-sample');
+    type(sampleField(root, 'title'), 'My sample');
+    const form = must(
+      root.querySelector<HTMLFormElement>('form[aria-label^="Start from"]'),
+      'sample form',
+    );
+    form.dispatchEvent(
+      new Event('submit', { cancelable: true, bubbles: true }),
+    );
+    await settle(harness);
+
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.textContent).toContain(
+      'My sample was created, but it could not be opened: No project with that id was found in the library.',
+    );
+    expect(root.querySelector('form[aria-label^="Start from"]')).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/projects');
   });
 

@@ -179,8 +179,10 @@ function problemOf(error: unknown): Problem {
       gap: 8px;
     }
 
+    /* A card is a label, so the column rule for label and fieldset above must be turned back to a row here. */
     .choice {
       display: flex;
+      flex-direction: row;
       align-items: flex-start;
       gap: 12px;
       min-height: 44px;
@@ -328,6 +330,11 @@ function problemOf(error: unknown): Problem {
             {{ line }}
           </p>
         }
+        @if (createdLine(); as line) {
+          <p role="status" tabindex="-1" class="hint" #createdStatus>
+            {{ line }}
+          </p>
+        }
       </section>
 
       <section aria-labelledby="new-heading">
@@ -345,6 +352,7 @@ function problemOf(error: unknown): Problem {
               required
               aria-describedby="title-hint"
               autocomplete="off"
+              [value]="title()"
               (input)="title.set(valueOf($event))"
             />
           </label>
@@ -387,6 +395,7 @@ function problemOf(error: unknown): Problem {
                   name="folderName"
                   autocomplete="off"
                   aria-describedby="folder-hint"
+                  [value]="folderName()"
                   (input)="folderName.set(valueOf($event))"
                 />
               </label>
@@ -401,6 +410,7 @@ function problemOf(error: unknown): Problem {
                   name="genrePack"
                   autocomplete="off"
                   aria-describedby="genre-hint"
+                  [value]="genrePack()"
                   (input)="genrePack.set(valueOf($event))"
                 />
               </label>
@@ -535,6 +545,8 @@ export class ProjectPicker {
   protected readonly sampleProblem = signal<Problem | undefined>(undefined);
   /** The line after an import, or undefined. */
   protected readonly importedLine = signal<string | undefined>(undefined);
+  /** The line for a book that was made but could not be opened (the list has it; its Open button opens it). */
+  protected readonly createdLine = signal<string | undefined>(undefined);
 
   private readonly listAlert = viewChild<ElementRef<HTMLElement>>('listAlert');
   private readonly createAlert =
@@ -543,6 +555,8 @@ export class ProjectPicker {
     viewChild<ElementRef<HTMLElement>>('sampleAlert');
   private readonly importStatus =
     viewChild<ElementRef<HTMLElement>>('importStatus');
+  private readonly createdStatus =
+    viewChild<ElementRef<HTMLElement>>('createdStatus');
   /** The folder field of the open sample form: at most one form is open, so at most one field. */
   private readonly sampleFolders =
     viewChildren<ElementRef<HTMLInputElement>>('sampleFolder');
@@ -644,10 +658,15 @@ export class ProjectPicker {
       genrePack: pack !== '' ? pack : this.bookKind(),
     };
     if (folder !== '') body.folderName = folder;
+    this.createdLine.set(undefined);
     this.submit(
       this.api.post(PROJECT_NEW_PATH, body, projectSummaryCopy),
       'createProblem',
-      (summary) => this.activate(summary.id, true),
+      (summary) =>
+        this.activate(summary.id, {
+          title: summary.title || summary.id,
+          from: 'form',
+        }),
     );
   }
 
@@ -674,6 +693,7 @@ export class ProjectPicker {
       this.refuse('sampleProblem', FOLDER_RULE);
       return;
     }
+    this.createdLine.set(undefined);
     this.submit(
       this.api.post(
         PROJECT_START_FROM_SAMPLE_PATH,
@@ -681,7 +701,11 @@ export class ProjectPicker {
         projectSummaryCopy,
       ),
       'sampleProblem',
-      (summary) => this.activate(summary.id, true),
+      (summary) =>
+        this.activate(summary.id, {
+          title: summary.title || summary.id,
+          from: 'sample',
+        }),
     );
   }
 
@@ -705,21 +729,21 @@ export class ProjectPicker {
   }
 
   /**
-   * Makes the book active, then opens its Home (SHL-26). After a create, a refused activation keeps the
-   * page here and reads the list again, so the new book shows in it.
+   * Makes the book active, then opens its Home (SHL-26). A book the author just made (`created`) that cannot be
+   * made active stays here with its own line (see `createdNotOpened`); an open or switch shows the list's refusal.
    */
-  protected activate(projectId: string, afterCreate = false): void {
+  protected activate(projectId: string, created?: CreatedBook): void {
     if (this.busy()) return;
     this.submit(
       this.api.post(ACTIVE_PROJECT_PATH, { projectId }, activeCopy),
-      afterCreate ? 'createProblem' : 'listProblem',
+      created === undefined ? 'listProblem' : undefined,
       () => {
         void this.router.navigateByUrl(
           `/projects/${encodeURIComponent(projectId)}/home`,
         );
       },
-      () => {
-        if (afterCreate) this.state.read(this.destroyRef);
+      (error) => {
+        if (created !== undefined) this.createdNotOpened(created, error);
       },
     );
   }
@@ -729,15 +753,18 @@ export class ProjectPicker {
     this.setProblem(part, { message, details: [] });
   }
 
-  /** Sends one request. Its refusal is shown in the given part; the request is cancelled with the page. */
+  /**
+   * Sends one request. Its refusal is shown in the given part, unless the part is undefined: then the caller
+   * shows it (a book that was made but not opened has its own line). The request is cancelled with the page.
+   */
   private submit<T>(
     source: Observable<T>,
-    part: ProblemPart,
+    part: ProblemPart | undefined,
     onAnswer: (answer: T) => void,
-    onFailure: () => void = () => undefined,
+    onFailure: (error: unknown) => void = () => undefined,
   ): void {
     this.busy.set(true);
-    this.clearProblem(part);
+    if (part !== undefined) this.clearProblem(part);
     source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (answer) => {
         this.busy.set(false);
@@ -745,9 +772,33 @@ export class ProjectPicker {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        this.setProblem(part, problemOf(error));
-        onFailure();
+        if (part !== undefined) this.setProblem(part, problemOf(error));
+        onFailure(error);
       },
+    });
+  }
+
+  /**
+   * The book was made, but it could not be made active. Its line says so and points to its Open button in
+   * the list, the form (or the sample form) is cleared, and the line takes the focus. Nothing reads as a failed
+   * create, so the folder preview does not claim the folder is taken.
+   */
+  private createdNotOpened(created: CreatedBook, error: unknown): void {
+    this.createdLine.set(
+      `${created.title} was created, but it could not be opened: ${problemOf(error).message} ` +
+        'It is in Books above; its Open button opens it.',
+    );
+    if (created.from === 'form') {
+      this.title.set('');
+      this.folderName.set('');
+      this.genrePack.set('');
+      this.bookKind.set(DEFAULT_KIND);
+    } else {
+      this.opened.set(undefined);
+    }
+    this.state.read(this.destroyRef);
+    afterNextRender(() => this.createdStatus()?.nativeElement.focus(), {
+      injector: this.injector,
     });
   }
 
@@ -786,3 +837,9 @@ export class ProjectPicker {
 }
 
 type ProblemPart = 'listProblem' | 'createProblem' | 'sampleProblem';
+
+/** A book the author just made: its title, and whether the new-book form or a sample made it. */
+interface CreatedBook {
+  readonly title: string;
+  readonly from: 'form' | 'sample';
+}
