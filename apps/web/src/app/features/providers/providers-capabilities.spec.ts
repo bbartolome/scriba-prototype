@@ -435,4 +435,39 @@ describe('AI models capabilities', () => {
       note?.id,
     );
   });
+
+  it('I13 an edit-form key save that fails keeps the saved settings, says the key was not saved, and clears the typed key', async () => {
+    const doubles = createShellTestDoubles();
+    installProvidersServer(doubles.api, {
+      providers: [OLLAMA_READ, OPENROUTER_READ],
+      presets: PROVIDER_PRESETS,
+      appDefault: OLLAMA_DEFAULT,
+    });
+    const fixture = await render(doubles);
+    await click(fixture, buttonIn(row(fixture, 'openrouter'), 'Edit'));
+    await click(fixture, buttonIn(root(fixture), TEXTS.replace));
+    await setValue(fixture, control(fixture, 'key'), 'sk-or-v1-edit-wxyz');
+
+    doubles.api.respond(
+      'POST',
+      '/api/providers/openrouter/update',
+      OPENROUTER_READ,
+    );
+    doubles.api.fail(
+      'POST',
+      '/api/providers/key/set',
+      new ApiError(500, 'PLATFORM_INTERNAL', 'Internal error.'),
+    );
+    await click(fixture, buttonIn(formOf(fixture), 'Save'));
+
+    // The update went through; the key did not; the form says so and does not claim "Saved.".
+    expect(alertTexts(fixture)).toEqual([TEXTS.keySaveFailed]);
+    expect(
+      requestsTo(doubles, 'POST', '/api/providers/openrouter/update'),
+    ).toHaveLength(1);
+    expect(formOf(fixture).textContent).not.toContain(TEXTS.saved);
+    // The key step ended, so the Replace input closes, and the typed key is on no page element.
+    expect(formOf(fixture).querySelector('input[name="key"]')).toBeNull();
+    expect(root(fixture).textContent).not.toContain('sk-or-v1-edit-wxyz');
+  });
 });
