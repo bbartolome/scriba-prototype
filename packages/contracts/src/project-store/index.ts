@@ -1,4 +1,5 @@
 export * from './constants.js';
+export * from './folder-name.js';
 export * from './routes.js';
 export * from './errors.js';
 export * from './project.js';

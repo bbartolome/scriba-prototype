@@ -17,20 +17,6 @@ export const LAYOUT_FOLDERS = [
 const GITIGNORE = '.gitignore';
 const SCRIBA_LINE = '.scriba/';
 
-// The folder name of a title (P11): ASCII letters and digits, lower-cased, runs of anything else as one hyphen,
-// at most 64 characters. Undefined when nothing is left, so the author must name the folder.
-export function slugFromTitle(title: string): string | undefined {
-  const slug = title
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 64)
-    .replace(/-+$/, '');
-  return slug === '' ? undefined : slug;
-}
-
 // Reserves a folder of the library with a plain mkdir (P10c). True when this call made it; false when a folder,
 // a file or a dangling link of that name already exists. Errors carry no path.
 export function reserveProjectFolder(

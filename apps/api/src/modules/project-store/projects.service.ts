@@ -9,6 +9,7 @@ import {
   DEFAULT_GENRE_PACK,
   PROJECT_ERROR_CODES,
   PROJECT_ERROR_STATUS,
+  slugFromTitle,
   type NewProjectRequest,
   type ProjectSummary,
 } from '@bbartolome/scriba-contracts/project-store';
@@ -23,7 +24,6 @@ import {
   appendGitignoreLine,
   LAYOUT_FOLDERS,
   reserveProjectFolder,
-  slugFromTitle,
 } from './project-folders';
 import { newProjectYaml } from './project-yaml';
 import { ProjectStoreService } from './project-store.service';
