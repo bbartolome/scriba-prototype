@@ -1,6 +1,6 @@
 ## Frontend shell
 
-The Shell is the Angular 22 + Angular Material web app's composition root and shared UI kit. It owns `apps/web`'s root (app configuration, lazy route table, dev proxy — handed over from Platform's PLT-03) and gives every feature: a typed API client, one multiplexed SSE client per tab with reconnect and reconcile ticks, theming, navigation, a breakpoint gate, a notices service, shared components (tool-call card, diff view, Markdown preview, lossless CodeMirror 6 editor, editable merge view) and test doubles. At M7 it adds PWA install and polish.
+The Shell is the Angular 22 + Angular Material web app's composition root and shared UI kit. It owns `apps/web`'s root (app configuration, lazy route table, dev proxy — handed over from Platform's PLT-03) and gives every feature: a typed API client, one multiplexed SSE client per tab with reconnect and reconcile ticks, theming, one frame on every screen (a top bar with the Studio setup menu, the home link and the Go anywhere palette; see "The frame" below), a breakpoint gate, a notices service, shared components (tool-call card, diff view, Markdown preview, lossless CodeMirror 6 editor, editable merge view) and test doubles. At M7 it adds PWA install and polish.
 
 The Shell publishes **no contract slice** (`/shell` stays empty): its shared pieces are Angular APIs, versioned with the app.
 
@@ -16,6 +16,8 @@ SHL-22 is ungated and test-only; it gives the `vi.waitFor` calls that wait on a 
 
 SHL-24 is ungated. It fixes the CI failure in `setup-auth/preferences-step.spec.ts`, which came from a `SetupPage` view cached across spec files: the three specs that override `StepBody` and render `/setup` now also override `SetupPage`, so each test gets its own view. It also loads the self-hosted Roboto font the theme names. It blocks nothing.
 
+SHL-25 (M7, `phase:studio`, no blockers, parallel with SHL-24, unblocks SHL-26) replaces the navigation that SHL-05 and SHL-23 built (the bottom bar, rail and side nav), and the toolbar of SHL-20, with one frame on every screen. The theme toggle of SHL-04 moves into the gear menu; the connection indicator of SHL-06 stays in the top bar. The nav content slot of SHL-05 (`nav-project`) is removed with the nav.
+
 ### Dependency graph
 
 ```
@@ -23,7 +25,7 @@ SHL-01 composition root, route table + registration pattern, dev proxy, not-foun
  ├─ SHL-02 typed API client
  ├─ SHL-03 SSE client (demux, connection state, reconnect, reconcile tick)
  ├─ SHL-04 theming + theme toggle + notices service
- │    ├─ SHL-05 device class, breakpoint gate, nav (bottom/rail/side)
+ │    ├─ SHL-05 device class, breakpoint gate, nav (bottom/rail/side; the nav is replaced by SHL-25)
  │    └─ SHL-06 connection indicator + server-unreachable banner (needs 03)
  └─ SHL-07 test doubles: fake API client + fake event source (needs 02, 03)
        └─ SHL-08 active project, landing redirect, project-route reconciliation (needs 02, 03; SAU-01, PST-01)
@@ -37,8 +39,9 @@ SHL-01 composition root, route table + registration pattern, dev proxy, not-foun
  SHL-18 about panel, shortcuts, skeletons, empty states (needs 09)
  SHL-19 polish gate: a11y pass, e2e phone check, M7 demo (needs editor phase, 17, 18, PST-22)  ══> phase:polish
  SHL-20 phone toolbar: fits 390 px with the connection label showing (needs 09)  ══> phase:phone-toolbar
- SHL-23 phone bottom nav: fits ten items at 390 px (needs 05)
  SHL-24 CI spec fix (test-only) and self-hosted Roboto (ungated; needs nothing)
+ SHL-23 phone bottom nav: fits ten items at 390 px (needs 05; superseded by SHL-25)
+ SHL-25 one frame: top bar, Studio setup menu, Go anywhere palette, readiness and title (no blockers)  ══> phase:studio
 ```
 
 ### Parallelism
@@ -52,24 +55,28 @@ SHL-01 composition root, route table + registration pattern, dev proxy, not-foun
 - The Shell consumes only `/platform`, the setup-status route + schema from `/setup-auth`, and the active-project/activate/`project-switched` and file-API read/write shapes from `/project-store`, and the project list (the switch page's title). It never consumes `/agent-loop`, `/graph-runner` or `/compile-export`; shared components take Shell-local inputs.
 - Reads are `GET`, commands `POST` (Platform's method convention); no other verbs.
 - In production NestJS serves the built bundle on the same origin (`@nestjs/serve-static`), so cookies and `EventSource` need no CORS.
+- The frame is the only navigation. A feature adds its entry through its route's `data.nav` (or `EXTRA_PLACES` for palette-only entries); it never adds its own nav, bar or toolbar.
 
 ### Route table (paths are fixed here; each owner registers its own entry)
+
+The Nav column says where a route is listed (SHL-25): `menu` is the Studio setup menu under the gear, `palette` is the Go anywhere palette (Ctrl+K, or the search icon on a phone), and `no` means the route has no entry in either.
 
 | Path | Owner | Scope | Min. class | Nav |
 |---|---|---|---|---|
 | `/setup` | Setup & auth | app | phone | no |
-| `/settings` | Setup & auth | app | phone | yes |
-| `/providers` | Model providers | app | phone | yes |
-| `/tools` | Tool registry | app | phone | yes |
-| `/projects` | Project store (picker) | app | phone | yes |
-| `/projects/:projectId/chat` | Agent loop | project | phone | yes |
-| `/projects/:projectId/review` (`?run=<runId>`) | Project store | project | phone | yes |
-| `/projects/:projectId/files` (`?path=<path>`) | Project store | project | phone | yes |
-| `/projects/:projectId/graphs` | Graph runner (graph list, latest run status) | project | phone | yes |
+| `/settings` | Setup & auth | app | phone | menu: Settings |
+| `/providers` | Model providers | app | phone | menu: AI models (dot when the assistant is not connected) |
+| `/tools` | Tool registry | app | phone | menu: Writing tools |
+| `/projects` | Project store (picker) | app | phone | menu: Your books |
+| `/projects/:projectId/chat` | Agent loop | project | phone | palette: Ask the assistant (with a book open) |
+| `/projects/:projectId/review` (`?run=<runId>`) | Project store | project | phone | palette: Review suggestions (with a book open) |
+| `/projects/:projectId/files` (`?path=<path>`) | Project store | project | phone | palette: Edit pages and notes (with a book open) |
+| `/projects/:projectId/graphs` | Graph runner (graph list, latest run status) | project | phone | palette: Story maps (with a book open) |
 | `/projects/:projectId/graphs/:graphId` | Graph runner (canvas; child route of the same entry) | project | tablet (child-level gate) | no |
-| `/projects/:projectId/manuscript` | Compile & export | project | phone | yes |
+| `/projects/:projectId/manuscript` | Compile & export | project | phone | palette: Arrange and export the book (with a book open) |
 | `/projects/:projectId/switch` (`switch` is a reserved child name under `projects/:projectId/`) | Shell (SHL-08) | project | phone | no |
-| `/core-gate` | Shell (SHL-09 dummy) | app | phone | yes |
+| `/core-gate` | Shell (SHL-09 dummy, kept as a developer page) | app | phone | no (URL only; see "The frame") |
+| `/about` | Shell (SHL-25) | app | phone | menu: About and shortcuts |
 
 Pages with richer layouts on larger screens (files editing, the Tools editor) declare `phone` and switch layout on the device-class signal. The canvas child route is gated with the exported `deviceClassGuard('tablet')` (`canMatch`).
 
@@ -77,12 +84,12 @@ Pages with richer layouts on larger screens (files editing, the Tools editor) de
 
 | API | Consumers | Unit |
 |---|---|---|
-| Route-table entry pattern + route `data` (nav label, icon, order, minimum device class, scope) | every feature UI | SHL-01, SHL-05 |
+| Route-table entry pattern + route `data` (nav label, icon, order, minimum device class, scope; SHL-25 adds `setup` position for the Studio setup menu and `needsAssistant` for its dot) | every feature UI | SHL-01, SHL-05, SHL-25 |
 | Typed API client (Zod-parsed responses, typed error, 401 → `/setup`) | every feature UI | SHL-02 |
 | SSE client: per-module stream, connection-state signal, reconcile tick | Agent loop, Graph runner, Project store | SHL-03 |
 | Device-class signal, breakpoint gate, `deviceClassGuard` | every feature UI | SHL-05 |
 | Active-project signal | project-scoped features | SHL-08 |
-| Nav content slot (named `ng-content`, `nav-project`) for a live widget in the nav | project-scoped features (the PST-09 picker) | SHL-05 |
+| Go anywhere places: `EXTRA_PLACES`, an injection token of `Signal<readonly Place[]>`, provided empty by default; a feature provides its signal from the composition root to list its own entries in the palette | any feature that adds palette entries | SHL-25 |
 | Notices service; theme toggle component | Setup & auth (compose warning, preferences step), any feature | SHL-04 |
 | Fake API client + fake event source | every feature's route tests | SHL-07 |
 | Tool-call card | Agent loop chat (M1); optionally Graph runner node results | SHL-10 |
@@ -91,11 +98,21 @@ Pages with richer layouts on larger screens (files editing, the Tools editor) de
 | Markdown editor (lossless, saves through file API) | Project store drafts, Compile & export manuscript editing | SHL-13–15 |
 | Editable merge view | Project store review queue | SHL-16 |
 
+### The frame (SHL-25)
+- **Top bar.** `app-frame` is rendered by the root `App` above the router outlet, on every route and at every device class. It is sticky. It holds the gear (Studio setup menu), the home link, the Go anywhere button (labelled on tablet and desktop, an icon with the label "Go anywhere" on a phone) and the connection indicator.
+- **Studio setup menu.** A CDK overlay with `role="menu"`, titled "Studio setup". Its items come from route data with a `setup` position, in that order: AI models, Writing tools, Your books, Settings, About and shortcuts. The theme toggle sits below them. The gear shows a dot when the assistant is known to be not connected, with a text equivalent for screen readers.
+- **Assistant readiness.** `AssistantReadiness` reads `GET /api/providers/effective-model` (no project id) at start, on each navigation and on each reconcile tick. A success is connected; `PROVIDER_NOT_CONFIGURED` is not connected; any other outcome, or a read in flight, claims nothing and keeps the last settled answer. The shell keeps its own copy of the path, the error code and the response shape (`providers-copies.ts`), checked against the contract; it never imports `features/providers`.
+- **Home link and title.** The home link goes to `/` (one constant, `HOME_HREF`). It names the active book from the active project and the project list, read through `API_CLIENT` (`active-book.ts`, with `project-store-copies.ts`). It follows `project-switched` and the reconcile tick. Its fallback is "Scriba".
+- **Go anywhere.** A dialog with a combobox and a listbox of places. The places are derived from the route table's `data.nav` (`places.ts`): the open book's places first when a book is open, then the app's, each gated by its minimum device class; `EXTRA_PLACES` adds a feature's places. Ctrl+K and Cmd+K open it; Escape, the backdrop or a choice close it; focus is trapped and restored.
+- **Alt+[ and Alt+].** They step through the same place list, wrap at both ends, and are ignored from a field, an editable area or with another modifier. A route that is not a place steps to the first place (Alt+]) or the last (Alt+[).
+- **Core gate.** `/core-gate` keeps its route and URL as a developer page. It has no nav data, so it is in neither the menu nor the palette.
+- **About.** `/about` is the About and shortcuts panel on its own route, so the menu and the palette reach it.
+
 ### Testing principles
 - External behaviour only: what the author sees and does in a rendered route, and what goes over the wire (HTTP requests, `EventSource` messages). Never private services, signal wiring or component internals.
 - Seam: rendered routes with Angular's Vitest runner against the fake API client and fake event source (SHL-07), which every feature module uses too.
 - SSE client tested through a stubbed global `EventSource`; breakpoints by driving `matchMedia` / `BreakpointObserver`.
-- System: Platform's Playwright e2e runs against the build the API serves on port 8080.
+- System: Platform's Playwright e2e runs against the build the API serves on port 8080. `SCRIBA_E2E_PORT` moves that port for a run (the API listens on it, and the harness passes it on as `SCRIBA_PORT`, which sets the origins the API accepts); the origin constants of the specs come from `e2e/harness/origin.ts`.
 - Prior art: the canvas library evaluation's headless-Chromium touch synthesis (reference for tablet touch checks); the Markdown round-trip probe (model for the editor fixture suite).
 
 ### Out of scope
