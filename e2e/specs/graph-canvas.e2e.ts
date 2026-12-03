@@ -62,11 +62,15 @@ async function openCanvas(page: Page, project: string): Promise<string> {
   return join(folder, 'graphs', `${GRAPH}.json`);
 }
 
-/** The centre of an element on the page, in page coordinates. */
+/**
+ * The centre of an element on the page, in viewport coordinates. The element is scrolled into view first: the
+ * canvas page's controls are 40 px Material buttons (SHL-29), which put a handle below the fold at 1280 by 800.
+ */
 async function centreOf(
   page: Page,
   selector: string,
 ): Promise<{ x: number; y: number }> {
+  await page.locator(selector).scrollIntoViewIfNeeded();
   const box = await page.locator(selector).boundingBox();
   if (box === null) throw new Error(`${selector} has no box`);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };

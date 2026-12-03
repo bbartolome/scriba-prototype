@@ -478,8 +478,12 @@ test('criterion 1: an empty canvas becomes a recipe that runs and leaves a pendi
     const reviewUrl = new URL(page.url());
     expect(reviewUrl.pathname).toBe(`/projects/${EMPTY_FOLDER}/review`);
     expect(reviewUrl.searchParams.get('run')).toBe(runId);
+    // The group heading is the title, and the run and its output are the secondary line (SHL-29).
     await expect(
-      page.getByText(`Recipe run ${runId}, output output-1`, { exact: true }),
+      page.getByRole('heading', { name: /^Story map suggestions/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(`Run ${runId}, output output-1`, { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText('drafts/empty-recipe.md', { exact: true }),
@@ -569,7 +573,10 @@ test('the Scope sample run: the shipped recipe runs with input values and leaves
     ).toBeInViewport();
     await draftLink.click();
     await expect(page).toHaveURL(/\/projects\/recipe-gate-sample\/review/);
-    const group = page.getByText(/^Recipe run .+, output draft$/);
+    await expect(
+      page.getByRole('heading', { name: /^Story map suggestions/ }),
+    ).toBeVisible();
+    const group = page.getByText(/^Run .+, output draft$/);
     await expect(group).toBeVisible();
     await expect(
       page.getByText('drafts/ch02-opening.md', { exact: true }),
