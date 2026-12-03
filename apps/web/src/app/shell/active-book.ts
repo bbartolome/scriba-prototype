@@ -1,6 +1,6 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, map, of, switchMap } from 'rxjs';
+import { catchError, filter, map, of, switchMap, tap } from 'rxjs';
 import {
   ACTIVE_PROJECT_PATH,
   activeProjectCopy,
@@ -11,8 +11,9 @@ import { API_CLIENT, SSE_CLIENT } from './tokens';
 
 /**
  * The server's active project, as the frame shows it: its id, and its title (or its id when it has no
- * title). Read at start, on each `project-switched` event and on each reconcile tick. A failed read
- * keeps the last id and clears the title, so the frame shows its fallback name.
+ * title). Read at start, on each `project-switched` event and on each reconcile tick. The id is set as
+ * soon as the active-project read answers. The title follows once the project list answers; a failed
+ * list clears the title and keeps the id, and a failed active read clears the title.
  */
 @Injectable({ providedIn: 'root' })
 export class ActiveBook {
@@ -47,33 +48,35 @@ export class ActiveBook {
     this.api
       .get(ACTIVE_PROJECT_PATH, activeProjectCopy)
       .pipe(
+        tap(({ active }) => {
+          if (request !== this.latest) return;
+          // A title is the old book's until the list answers, so it goes when the book changes.
+          if (this.activeId() !== active) this.title.set(undefined);
+          this.activeId.set(active);
+        }),
         switchMap(({ active }) =>
           active === null
-            ? of({ active, title: undefined })
+            ? of(undefined)
             : this.api.get(PROJECTS_PATH, projectListCopy).pipe(
                 map((list) => {
                   const entry = list.projects.find(
                     (project) => project.id === active,
                   );
                   const title = entry?.title;
-                  return {
-                    active,
-                    title: title === undefined || title === '' ? active : title,
-                  };
+                  return title === undefined || title === '' ? active : title;
                 }),
+                // A failed list clears the title only. The id, set above, stays.
+                catchError(() => of(undefined)),
               ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ active, title }) => {
-          if (request !== this.latest) return;
-          this.activeId.set(active);
-          this.title.set(title);
+        next: (title) => {
+          if (request === this.latest) this.title.set(title);
         },
         error: () => {
-          if (request !== this.latest) return;
-          this.title.set(undefined);
+          if (request === this.latest) this.title.set(undefined);
         },
       });
   }
