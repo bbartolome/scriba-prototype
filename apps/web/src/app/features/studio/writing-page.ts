@@ -233,30 +233,39 @@ function messageOf(error: unknown): string {
       .writing:not(.phone) {
         grid-template-columns: minmax(0, 1fr);
       }
-      .writing:not(.phone) .outline {
+      .writing:not(.phone) .outline,
+      .writing.phone .outline {
         position: static;
         display: flex;
+        min-width: 0;
         gap: 8px;
         max-width: 100%;
         overflow-x: auto;
         padding-bottom: 4px;
       }
-      .writing:not(.phone) .outline ol {
+      .writing:not(.phone) .outline ol,
+      .writing.phone .outline ol {
         display: flex;
         gap: 8px;
         flex: none;
       }
       /* A pill 44 px tall: border-box, so the padding and the border sit inside the 44 px minimum, and the number and
          the title are a row with a gap between them. */
-      .writing:not(.phone) .chapter {
-        display: flex;
-        align-items: center;
+      .writing:not(.phone) .chapter,
+      .writing.phone .chapter {
         box-sizing: border-box;
         flex: none;
         white-space: nowrap;
         padding: 10px 16px;
         border: 1px solid var(--mat-sys-outline-variant);
         border-radius: 999px;
+      }
+      .writing:not(.phone) .chapter {
+        display: flex;
+        align-items: center;
+      }
+      .writing.phone .chapter {
+        display: block;
       }
       .writing:not(.phone) .chapter small {
         display: none;
@@ -271,39 +280,15 @@ function messageOf(error: unknown): string {
      * Phone: one column; chapters as a row of chips; the assistant as a sheet. The rules follow the device
      * class (the phone class the template sets), not the width, so a landscape phone gets the sheet too.
      */
-    .writing.phone,
-    .writing.phone.focus {
+    .writing.phone {
       grid-template-columns: minmax(0, 1fr);
       gap: 12px;
       max-width: none;
       padding: 8px 12px 96px;
     }
-    .writing.phone .outline {
-      position: static;
-      display: flex;
-      min-width: 0;
-      max-width: 100%;
-      overflow-x: auto;
-      gap: 8px;
-      padding-bottom: 4px;
-    }
     .writing.phone .outline h2,
     .writing.phone .outline .muted {
       flex: none;
-    }
-    .writing.phone .outline ol {
-      display: flex;
-      gap: 8px;
-      flex: none;
-    }
-    .writing.phone .chapter {
-      display: block;
-      box-sizing: border-box;
-      flex: none;
-      white-space: nowrap;
-      padding: 10px 16px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: 999px;
     }
     .writing.phone .chapter small,
     .writing.phone .chapter .num {
