@@ -1,3 +1,7 @@
+<!-- PROTOTYPE, throwaway: see ./prototype-ui/README.md -->
+@if (prototype()) { @defer (on immediate) {
+<proto-root /><proto-switcher />
+} } @else {
 <mat-toolbar [attr.data-device]="devices.deviceClass()"
   ><h1>Scriba</h1>
   <span class="spacer"></span><app-connection-status /><app-theme-toggle
@@ -9,3 +13,6 @@
     <router-outlet />
   </main>
 </div>
+@if (isDev && proto.variant()) { @defer (on immediate) {
+<proto-switcher />
+} } }
