@@ -15,10 +15,6 @@ import { MatButton } from '@angular/material/button';
 import type { FileReference } from '@bbartolome/scriba-contracts/project-store';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
-import {
-  defaultHighlightStyle,
-  syntaxHighlighting,
-} from '@codemirror/language';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, highlightSpecialChars, keymap } from '@codemirror/view';
 import {
@@ -31,6 +27,7 @@ import {
   type Subscription,
 } from 'rxjs';
 import { ApiError } from './api-error';
+import { editorCaret, editorHighlighting } from './editor-colors';
 import { documentExtensions, documentText } from './markdown-document';
 import { PROJECT_CONTROL_STYLES } from './project-controls';
 import {
@@ -373,7 +370,8 @@ export class MarkdownEditor {
       history(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
       markdown(),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      editorHighlighting(),
+      editorCaret(),
       highlightSpecialChars(),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({

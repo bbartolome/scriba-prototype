@@ -22,6 +22,7 @@ import {
 } from '@codemirror/merge';
 import { EditorState, type Extension, Text } from '@codemirror/state';
 import { EditorView, highlightSpecialChars } from '@codemirror/view';
+import { editorCaret } from './editor-colors';
 import { DeviceClassService } from './device-class';
 import { PROJECT_CONTROL_STYLES } from './project-controls';
 import {
@@ -46,6 +47,7 @@ let theme: Extension | undefined;
 function diffTheme(): Extension {
   theme ??= [
     EditorView.lineWrapping,
+    editorCaret(),
     EditorView.theme({
       '&': {
         color: 'var(--mat-sys-on-surface)',
