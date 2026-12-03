@@ -4,7 +4,7 @@ status: done
 ---
 # SHL-26 plan — Home and writing view
 
-Unit: `units/SHL-26-home-writing-view.md`. Module: `modules/shell.md` ("The Studio (SHL-26)" and the route table). Branch `unit/SHL-26`, worktree `scriba-prototype-wt/shl-26`, base SHL-25 (`ad9b84a`).
+Unit: `units/SHL-26-home-writing-view.md`. Module: `modules/shell.md` ("The Studio (SHL-26)" and the route table). Branch `unit/SHL-26`, worktree `scriba-prototype-wt/shl-26`. The unit began on SHL-25 at `ad9b84a` and was rebased onto SHL-25's reworked tip, `ce7a2e9`, which is its base now.
 
 ## 1. Decisions
 
@@ -28,7 +28,9 @@ The unit's Decisions section holds the settled design. This plan records what wa
 - **D16 Test seam.** Behaviour is tested through rendered routes (`RouterTestingHarness` on `APP_ROUTES`, or `renderFrame` for the palette and the events), with the shell's fakes. The contract copies are checked against the contract schemas (`studio-contract.spec.ts`).
 - **D17 Styles.** Colours come from `var(--mat-sys-*)`, so light and dark follow the theme. Phone sizes use `dvh` and `env(safe-area-inset-bottom)`.
 - **D18 Composer colour.** Found in the screenshots: the embedded chat's composer was `surface` on a `surface-container-high` sheet, so it read as a second panel. The composer now takes `--chat-composer-surface` when a host sets it, and the phone sheet sets it to its own colour (`chat-panel.ts`, `writing-page.ts`). The desktop column keeps `surface`.
-- **D19 Assistant check on Home.** The Home shows "Checking the assistant…" until the readiness read settles. With no model set, the API lists the provider's models to resolve one, and in the e2e library that call fails after 3 to 5 s, so the step then reads "Could not check the assistant." with Try again. This is the designed unknown state, not a hang; the screenshots wait for it.
+- **D19 Assistant check on Home.** The Home shows "Checking the assistant…" until the readiness read settles. With no model set, the API lists the provider's models to resolve one. In the e2e library Ollama is unreachable, so that call fails with `PROVIDER_UNREACHABLE` after about 2 s, and the step then reads "The assistant cannot answer until this works." and is the next step (D20). This is a designed state, not a hang.
+- **D20 One readiness, shared.** The Home and the writing view read the shell's `AssistantReadiness` through the shell barrel. Neither classifies errors itself. Since SHL-25 the four codes `PROVIDER_NOT_CONFIGURED`, `PROVIDER_UNREACHABLE`, `PROVIDER_UNAUTHORIZED` and `PROVIDER_MODEL_NOT_FOUND` are "not connected" (`NOT_CONNECTED_CODES`): step 1 is the next step and the writing view shows its warning. Any other failure is "unknown": the Home says "Could not check the assistant." with Try again, and the writing view shows no warning. `answered`, which SHL-26 added to the service, tells a settled unknown from a check in flight.
+- **D21 Warning colour.** The writing view's "not connected" warning uses the secondary roles. The theme maps the tertiary palette to a saturated blue, which read as a solid block in dark mode (`writing-page.ts`).
 
 ## 2. Spec changes
 
@@ -43,13 +45,15 @@ Every existing unit or e2e spec this unit changed, what changed, and why. Tests 
 - `shell/markdown-preview.spec.ts` "renders from the string alone": the shell's boot reads (the active-project read, which the Studio's state shares) are the only requests allowed; the preview itself makes none. The SSE stub gains `stream` and `reconcile$`, which the boot's subscribers call (the fix that followed the first run, where the boot threw and vitest reported unhandled errors).
 - `features/project-store/project-picker.spec.ts`: the stub at `projects/:projectId/home` is `HomeStub` (was the chat stub). P2 (New) and P5 (Switch) expect the Home URL.
 - `features/setup-auth/setup-page.spec.ts` C1b and W1: the landing for an active project expects `/projects/a/home`.
+- `features/studio/writing-page.spec.ts` W12: now `it.each` over the four not-connected codes (`PROVIDER_NOT_CONFIGURED`, `PROVIDER_UNREACHABLE`, `PROVIDER_UNAUTHORIZED`, `PROVIDER_MODEL_NOT_FOUND`); it was one case with `PROVIDER_NOT_CONFIGURED`. The first case is the one it was.
+- `features/studio/book-state.spec.ts`: the three `openGoAnywhere()` calls are awaited, since the palette loads on first use (SHL-25). No test changed.
 
 ### Unit: new
 - `features/studio/studio-contract.spec.ts` (S1 to S5): each copy agrees with its contract schema on valid and invalid samples; the event helpers read the files-changed data; the routes are the contract routes.
 - `features/studio/home-steps.spec.ts` (H1 to H10): completion, the next step, unknown reads, and a sweep over every fact combination.
 - `features/studio/chapter-title.spec.ts` (T1 to T7): the first heading after front matter, fences, a closing `...`, a BOM, level two, closing marks and attributes, the file name fallback, an empty heading.
-- `features/studio/home-page.spec.ts` (HP1 to HP9): the hero, the steps and their highlight, loading, the failed manuscript read with retry, the empty book, the failed suggestions read with retry, a failed assistant check, and the links.
-- `features/studio/writing-page.spec.ts` (W1 to W19): the outline, the reading page and its title, `?path=`, a failed chapter read with retry, the empty book, a changed file and a reconcile tick, a stale reply, Edit this page, Focus, the suggestion chips and the genre wording, the warning and the suggestions link, and on a phone the chips, the reading-only note, the sheet (dialog, focus, Escape, backdrop, Close, the focus trap) and the scroll into view.
+- `features/studio/home-page.spec.ts` (HP1 to HP11): the hero, the steps and their highlight, loading, the failed manuscript read with retry, the empty book, the failed suggestions read with retry, a failed assistant check, the links, the four not-connected codes (HP10: step 1 is next, no alert, the other steps still say what they know), and the page while the assistant check is pending (HP11: the rest of Home is usable, nothing is highlighted, and the answer then completes step 1).
+- `features/studio/writing-page.spec.ts` (W1 to W19, and W12b): the outline, the reading page and its title, `?path=`, a failed chapter read with retry, the empty book, a changed file and a reconcile tick, a stale reply, Edit this page, Focus, the suggestion chips and the genre wording, the warning and the suggestions link, and on a phone the chips, the reading-only note, the sheet (dialog, focus, Escape, backdrop, Close, the focus trap) and the scroll into view. W12b: a failed check for another reason shows no warning.
 - `features/studio/writing-chat.spec.ts` (C1 to C7): the embedded panel's controls, a send, streamed tokens, a tool card, Stop, a refused start, New conversation, and a chip that is sent only on Send.
 - `features/studio/book-state.spec.ts` (B1 to B5): the palette's chapters and their target, a project switch, a changed heading, a suggestion event, and a finished run.
 
@@ -64,52 +68,37 @@ Every existing unit or e2e spec this unit changed, what changed, and why. Tests 
 
 ## 3. Verification
 
-Commands run from the worktree root, with `NG_BUILD_MAX_WORKERS=1` for the build.
+Commands run from the worktree root on the final tree, with `NG_BUILD_MAX_WORKERS=1` for the build.
 
-- **Lint:** `npm run lint` exits 0 (ESLint for every workspace, the examples and packs lint, and `prettier --check .`).
-- **Unit:** `npm test -w @bbartolome/scriba-web` exits 0: 97 test files, 697 tests. At the SHL-25 base the suite had 632 tests, so this unit adds 65 (64 new, F7b added). No test was removed.
-- **Build:** `NG_BUILD_MAX_WORKERS=1 npm run build` exits 0. Initial bundle: 669.43 kB raw and 162.79 kB transfer before this unit (`/tmp/shl-26-build-before.log`, at the base), 670.43 kB and 163.11 kB after (`/tmp/shl-26-build-4.log`). The Studio's pages and the chat are lazy chunks: `writing-page` 15.18 kB, the Home chunk 8.68 kB and the chat chunk 28.86 kB, each a separate file that `main` does not reference. The strings of the Studio and the chat are not in the main chunk. The budget warnings (initial over 500 kB, and the two ESM notices for zod and the setup-auth contract chunk) appear in the base build too. No `anyComponentStyle` warning is reported.
-- **e2e:** see the table in section 4.
+- **Rebase:** `git rebase unit/SHL-25` stopped at its first pick with "Your local changes to the following files would be overwritten by merge" for two files, although the tree was clean and `git merge-tree` found no conflict for that pick. The nine commits were then applied in order with `git cherry-pick` on a detached HEAD, and `unit/SHL-26` was reset to the result (`git checkout -B unit/SHL-26`). The history is the same as a rebase would give. The cause of the rebase stop is not established. Conflicts resolved: `shell/assistant-readiness.ts` (SHL-25's classification kept, `answered` added on top) and `modules/shell.md` (SHL-25's frame text kept, the readiness and home-link wording changed).
+- **Lint:** `npm run lint` exits 0 (ESLint for every workspace, the examples and packs lint, and `prettier --check .`). The first run on the rebased tree failed only on Prettier formatting of two spec files, which were then formatted.
+- **Unit:** `npm test -w @bbartolome/scriba-web` exits 0: 98 test files, 724 tests, all passing. SHL-25's tip has 91 files and 650 tests (its plan), so this unit adds 7 files and 74 tests. No test was removed. The 65 from the first pass are joined by 9 added on the rebased branch (W12 and W12b, HP10 and HP11).
+- **Build:** `NG_BUILD_MAX_WORKERS=1 npm run build` exits 0. Initial bundle: 577.61 kB raw and 147.41 kB transfer at SHL-25's tip (SHL-25's unit records these), 578.99 kB and 147.69 kB after (`/tmp/shl-26-build-final.log`), so this unit adds 1.38 kB raw and 0.28 kB transfer. The figures from before the rebase (669.43 kB at `ad9b84a`) are superseded. The Studio's pages and the chat are lazy chunks: `writing-page` 15.18 kB, the Home chunk and the chat chunk are separate files that `main` does not reference. The Studio's and the chat's strings are not in `main`; "Home: what to do next" is, because it is the eager nav label of the route data. No component-style warning is reported. The initial-budget warning (500 kB) was already in SHL-25's build.
+- **e2e:** the full suite on the final tree, below.
 - **Screenshots:** see section 4.
 
 ## 4. Results of the checks
 
 ### e2e
-The touched specs, run with the API on `SCRIBA_E2E_PORT=18081`, Playwright traces off. The first run of the touched specs (before the selector and sheet fixes) had three failures in nav-phone and shell-a11y; they were the home-link selector and are fixed. The run recorded below is the final one.
-
-| Spec | Passed |
-|---|---|
-| `shell-polish.e2e.ts` | 1 |
-| `shell-a11y.e2e.ts` | 2 |
-| `shell-phone.e2e.ts` | 1 |
-| `review-phone.e2e.ts` | 1 |
-| `nav-phone.e2e.ts` | 3 |
-| `history-phone.e2e.ts` | 1 |
-| `search-phone.e2e.ts` | 1 |
-| `journey.e2e.ts` | 1 |
-| `phone-toolbar.e2e.ts` | 1 |
-| `setup-phone.e2e.ts` | 2 |
-| `pwa.e2e.ts` | 4 |
-| `studio-phone.e2e.ts` (new) | 1 |
-| **Total** | **19 passed, 0 failed** (exit 0, 1.0 min; `/tmp/shl-26-e2e-final.log`) |
+The full suite on the final tree, with the API on `SCRIBA_E2E_PORT=18081` and Playwright traces off, using Playwright's cached Chromium (`SCRIBA_E2E_CHROMIUM` unset): **46 passed, 1 skipped, 0 failed**, exit 0, 1.5 min (`/tmp/shl-26-e2e-full-2.log`). The skipped test is the 150-node measurement in `graph-large`, which runs only with `SCRIBA_E2E_MEASURE=1`. SHL-25's run had 46 tests (45 passed, 1 skipped); this unit adds `studio-phone.e2e.ts`, which passes. An earlier run of the twelve touched specs before the rebase also passed (19 tests).
 
 The axe runs in `shell-a11y` report only non-blocking moderate findings in the tool-call card (heading order and landmark uniqueness in the arguments section); they come from the tool-call card, which this unit does not change, and do not fail the spec.
 
 ### Screenshots
-Taken by a throwaway spec (deleted, not committed) that waits for the assistant check to settle before each shot. The check takes 3 to 5 s in the e2e library, and the step then reads "Could not check the assistant." with Try again (D19).
+Taken on the final tree by a throwaway spec (deleted, not committed). It waits for the assistant check to settle before each shot. The check settles in about 1.8 s in the e2e library, with step 1 reading "The assistant cannot answer until this works." and marked Next (D19, D20). The writing view shows "The assistant is not connected yet. Set one up."
 
 At 390 by 844, light and dark:
-- `/tmp/shl-26-shots/390x844-light-home.png`, `/tmp/shl-26-shots/390x844-dark-home.png`: the hero, the five steps, Try again for the failed check.
+- `/tmp/shl-26-shots/390x844-light-home.png`, `/tmp/shl-26-shots/390x844-dark-home.png`: the hero, the five steps with step 1 next.
 - `/tmp/shl-26-shots/390x844-light-write.png`, `/tmp/shl-26-shots/390x844-dark-write.png`: the chip row, the reading-only note, the chapter.
-- `/tmp/shl-26-shots/390x844-light-sheet.png`, `/tmp/shl-26-shots/390x844-dark-sheet.png`: the assistant sheet over the page.
+- `/tmp/shl-26-shots/390x844-light-sheet.png`, `/tmp/shl-26-shots/390x844-dark-sheet.png`: the assistant sheet over the page, with the warning.
 
 At 1280 by 800, light and dark:
 - `/tmp/shl-26-shots/1280x800-light-home.png`, `/tmp/shl-26-shots/1280x800-dark-home.png`
 - `/tmp/shl-26-shots/1280x800-light-write.png`, `/tmp/shl-26-shots/1280x800-dark-write.png`
 
-Defects the shots found and that were fixed: the phone sheet covered the top bar (D12); the sheet's composer showed as a second panel (D18). The first look at Home was taken before the assistant check settled and showed "Checking the assistant…" (D19); it was a timing issue in the shot, not a stuck state.
+Defects the shots found and that were fixed: the phone sheet covered the top bar (D12); the sheet's composer showed as a second panel (D18); the dark-mode warning was a saturated blue block (D21). The first look at Home, in an earlier pass, was taken before the assistant check settled and showed "Checking the assistant…" (D19); that was a timing issue in the shot.
 
 ### Not verified
 - Real devices: no iOS or Android device was used. The sheet's safe-area inset and the 16 px rule are checked in CSS and in a 390 by 844 viewport only.
-- Real model: the embedded chat runs against the test double of the API; no model answered.
+- Real model: the embedded chat runs against the test double of the API; no model answered. The e2e library's default provider is unreachable, so the not-connected path is exercised against the real API in the screenshots. The four not-connected codes are checked in unit tests (HP10, W12), not against a real Ollama or another real provider.
 - Browser: the cached Playwright Chromium was used (the default lookup). `/opt/pw-browsers/chromium` named in the brief does not exist on this machine, and `playwright install` was not run.
