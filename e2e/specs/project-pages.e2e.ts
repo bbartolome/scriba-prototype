@@ -427,6 +427,108 @@ for (const [name, viewport] of [
   });
 }
 
+// The screenshots of the review (SHL_29_SHOTS): files, manuscript, review with a suggestion open, the story maps list,
+// and an empty book's Home and writing view, in light and dark, at a phone and a desktop. Each image is a full page.
+for (const scheme of ['light', 'dark'] as const) {
+  for (const [size, viewport] of [
+    ['390x844', PHONE],
+    ['1280x800', DESKTOP],
+  ] as const) {
+    test.describe(`screenshots ${scheme} ${size}`, () => {
+      test.use({ viewport, colorScheme: scheme });
+      test.skip(!SHOTS, 'SHL_29_SHOTS is unset: no screenshots');
+
+      test('the project pages and the empty book', async ({ page }) => {
+        test.setTimeout(240_000);
+        const id = 'shl29-shots';
+        const folder = await seedBook(id, 'The Lamp Keepers', {
+          'drafts/arrival.md': `# Arrival\n\n${PROSE}\n`,
+          'drafts/tides.md': '# Tides\n\nThe water came in twice a day.\n',
+          'sources/outline.md': OUTLINE,
+        });
+        await mkdir(join(folder, 'graphs'), { recursive: true });
+        await writeFile(join(folder, 'graphs', `${GRAPH}.json`), GRAPH_JSON);
+        const base = `# Arrival\n\n${PROSE}\n`;
+        const proposed = `# Arrival\n\n${PROSE.replace('keeper', 'lighthouse keeper')}\n`;
+        await mkdir(join(folder, '.scriba', 'pending'), { recursive: true });
+        await writeFile(
+          join(folder, '.scriba', 'pending', '20261114T090000000Z-000001.json'),
+          JSON.stringify(
+            pendingRecord(
+              id,
+              '20261114T090000000Z-000001',
+              'drafts/arrival.md',
+              base,
+              proposed,
+            ),
+          ),
+        );
+        await seedBook('shl29-shots-empty', 'The Empty Book');
+        await signIn(page);
+        const shot = (name: string) =>
+          // Animations are finished first, so a control's check mark is not caught mid-transition.
+          page.screenshot({
+            path: join(SHOTS!, `${name}-${size}-${scheme}.png`),
+            fullPage: true,
+            animations: 'disabled',
+          });
+
+        await activate(page, id);
+        await page.goto(`/projects/${id}/files?path=drafts%2Farrival.md`);
+        await expect(
+          page.getByRole('heading', { name: 'Files' }),
+        ).toBeVisible();
+        await expect(
+          page.locator('app-markdown-preview h1').first(),
+        ).toBeVisible();
+        await shot('files');
+
+        await page.goto(`/projects/${id}/manuscript`);
+        await expect(
+          page.getByRole('heading', { name: 'Manuscript', exact: true }),
+        ).toBeVisible();
+        await shot('manuscript');
+
+        await page.goto(`/projects/${id}/review`);
+        await page
+          .locator('app-review-page section')
+          .first()
+          .getByRole('button', { name: 'Open', exact: true })
+          .click();
+        await expect(
+          page.locator('app-review-page .cm-content').first(),
+        ).toBeVisible();
+        await shot('review-open');
+
+        await page.goto(`/projects/${id}/graphs`);
+        // Create is for a tablet or larger, so the story map row is the wait at both sizes.
+        await expect(
+          page.locator('app-graph-list-page a').first(),
+        ).toBeVisible();
+        await shot('story-maps');
+
+        await activate(page, 'shl29-shots-empty');
+        await expect(
+          page.getByText('Your book has no chapters yet.', { exact: false }),
+        ).toBeVisible();
+        // No model is connected here, so the readiness check settles on the AI models line before the shot.
+        // The check can take several seconds, so this wait is longer than the default.
+        await expect(
+          page.getByText('The assistant needs an AI model first.'),
+        ).toBeVisible({ timeout: 20_000 });
+        await shot('empty-home');
+        await page.goto(`/projects/shl29-shots-empty/write`);
+        await expect(
+          page.getByText('This book has no chapters to read yet.'),
+        ).toBeVisible();
+        await shot('empty-writing');
+      });
+    });
+  }
+}
+
+// Runs last: this test makes a mock model the app default, which stays on the API for the rest of the run, and the
+// screenshots above need the assistant not connected.
 test.describe('an empty book, on a phone', () => {
   test.use({ viewport: PHONE });
 
@@ -541,95 +643,3 @@ test.describe('an empty book, on a phone', () => {
     expect(errors).toEqual([]);
   });
 });
-
-// The screenshots of the review (SHL_29_SHOTS): files, manuscript, review with a suggestion open, the story maps list,
-// and an empty book's Home and writing view, in light and dark, at a phone and a desktop. Each image is a full page.
-for (const scheme of ['light', 'dark'] as const) {
-  for (const [size, viewport] of [
-    ['390x844', PHONE],
-    ['1280x800', DESKTOP],
-  ] as const) {
-    test.describe(`screenshots ${scheme} ${size}`, () => {
-      test.use({ viewport, colorScheme: scheme });
-      test.skip(!SHOTS, 'SHL_29_SHOTS is unset: no screenshots');
-
-      test('the project pages and the empty book', async ({ page }) => {
-        test.setTimeout(240_000);
-        const id = 'shl29-shots';
-        const folder = await seedBook(id, 'The Lamp Keepers', {
-          'drafts/arrival.md': `# Arrival\n\n${PROSE}\n`,
-          'drafts/tides.md': '# Tides\n\nThe water came in twice a day.\n',
-          'sources/outline.md': OUTLINE,
-        });
-        await mkdir(join(folder, 'graphs'), { recursive: true });
-        await writeFile(join(folder, 'graphs', `${GRAPH}.json`), GRAPH_JSON);
-        const base = `# Arrival\n\n${PROSE}\n`;
-        const proposed = `# Arrival\n\n${PROSE.replace('keeper', 'lighthouse keeper')}\n`;
-        await mkdir(join(folder, '.scriba', 'pending'), { recursive: true });
-        await writeFile(
-          join(folder, '.scriba', 'pending', '20261114T090000000Z-000001.json'),
-          JSON.stringify(
-            pendingRecord(
-              id,
-              '20261114T090000000Z-000001',
-              'drafts/arrival.md',
-              base,
-              proposed,
-            ),
-          ),
-        );
-        await seedBook('shl29-shots-empty', 'The Empty Book');
-        await signIn(page);
-        const shot = (name: string) =>
-          page.screenshot({
-            path: join(SHOTS!, `${name}-${size}-${scheme}.png`),
-            fullPage: true,
-          });
-
-        await activate(page, id);
-        await page.goto(`/projects/${id}/files?path=drafts%2Farrival.md`);
-        await expect(
-          page.getByRole('heading', { name: 'Files' }),
-        ).toBeVisible();
-        await expect(
-          page.locator('app-markdown-preview h1').first(),
-        ).toBeVisible();
-        await shot('files');
-
-        await page.goto(`/projects/${id}/manuscript`);
-        await expect(
-          page.getByRole('heading', { name: 'Manuscript', exact: true }),
-        ).toBeVisible();
-        await shot('manuscript');
-
-        await page.goto(`/projects/${id}/review`);
-        await page
-          .locator('app-review-page section')
-          .first()
-          .getByRole('button', { name: 'Open', exact: true })
-          .click();
-        await expect(
-          page.locator('app-review-page .cm-content').first(),
-        ).toBeVisible();
-        await shot('review-open');
-
-        await page.goto(`/projects/${id}/graphs`);
-        await expect(
-          page.getByRole('button', { name: 'Create', exact: true }),
-        ).toBeVisible();
-        await shot('story-maps');
-
-        await activate(page, 'shl29-shots-empty');
-        await expect(
-          page.getByText('Your book has no chapters yet.', { exact: false }),
-        ).toBeVisible();
-        await shot('empty-home');
-        await page.goto(`/projects/shl29-shots-empty/write`);
-        await expect(
-          page.getByText('This book has no chapters to read yet.'),
-        ).toBeVisible();
-        await shot('empty-writing');
-      });
-    });
-  }
-}
