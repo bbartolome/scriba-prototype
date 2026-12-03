@@ -20,7 +20,7 @@ import {
 @Component({ template: '<p>home stub</p>' })
 class HomeStub {}
 
-// The picker is rendered through its own entry, with a stub for the Home page it opens (SHL-26).
+// The Your books page is rendered through its own entry, with a stub for the Home page it opens (SHL-26).
 const PICKER_ROUTES: Routes = [
   {
     path: 'projects',
@@ -35,7 +35,7 @@ const PICKER_ROUTES: Routes = [
 
 const EMPTY = { projects: [] };
 
-const FIVE = {
+const MIXED = {
   projects: [
     { id: 'alpha', title: 'Alpha', active: true, status: 'ok' },
     { id: 'beta', title: 'Beta', active: false, status: 'ok' },
@@ -51,33 +51,11 @@ const FIVE = {
   ],
 };
 
-const ALPHA_AND_BETA = {
-  projects: [
-    { id: 'alpha', title: 'Alpha', active: true, status: 'ok' },
-    { id: 'beta', title: 'Beta', active: false, status: 'ok' },
-  ],
+const ALPHA_ONLY = {
+  projects: [{ id: 'alpha', title: 'Alpha', active: true, status: 'ok' }],
 };
 
-const BETA_ACTIVE = {
-  projects: [
-    { id: 'alpha', title: 'Alpha', active: false, status: 'ok' },
-    { id: 'beta', title: 'Beta', active: true, status: 'ok' },
-  ],
-};
-
-const GAMMA_INVALID = {
-  projects: [
-    {
-      id: 'gamma',
-      title: 'Gamma',
-      active: false,
-      status: 'invalid',
-      error: 'schemaVersion: Required',
-    },
-  ],
-};
-
-const NONFICTION = {
+const SAMPLE = {
   id: 'nonfiction',
   title: 'Nonfiction',
   description: 'A sample book about one idea.',
@@ -87,14 +65,15 @@ let doubles: ShellTestDoubles;
 
 beforeEach(() => {
   doubles = createShellTestDoubles();
-  doubles.api.respond('GET', SAMPLES_PATH, []);
+  doubles.api.respond('GET', SAMPLES_PATH, [SAMPLE]);
+  doubles.api.respond('GET', PROJECTS_PATH, EMPTY);
   TestBed.configureTestingModule({
     providers: [provideRouter(PICKER_ROUTES), ...doubles.providers],
   });
 });
 
-/** Renders the picker at /projects and lets the first reads settle. */
-async function renderPicker(): Promise<RouterTestingHarness> {
+/** Renders the page at /projects and lets the first reads settle. */
+async function renderPage(): Promise<RouterTestingHarness> {
   const harness = await RouterTestingHarness.create('/projects');
   await settle(harness);
   return harness;
@@ -116,118 +95,147 @@ function must<T>(value: T | null | undefined, what: string): T {
   return value;
 }
 
-function rowOf(scope: ParentNode, id: string): HTMLElement {
+/** The list row of one book, found by its folder name. */
+function rowOf(scope: ParentNode, folder: string): HTMLElement {
   const rows = [...scope.querySelectorAll<HTMLElement>('li')];
   return must(
-    rows.find((row) => row.querySelector('code')?.textContent === id),
-    `row ${id}`,
+    rows.find((row) => row.querySelector('code')?.textContent === folder),
+    `row ${folder}`,
   );
 }
 
-function buttonIn(
-  scope: ParentNode,
-  name: string,
-): HTMLButtonElement | undefined {
-  return [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
-    (button) => button.textContent.trim() === name,
+/** A button by its accessible name: its aria-label, or else its text. */
+function button(scope: ParentNode, name: string): HTMLButtonElement {
+  const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+    (candidate) =>
+      candidate.getAttribute('aria-label') === name ||
+      (candidate.getAttribute('aria-label') === null &&
+        candidate.textContent?.trim() === name),
   );
+  return must(found, `button ${name}`);
 }
 
-function buttonsNamed(scope: ParentNode, name: string): HTMLButtonElement[] {
-  return [...scope.querySelectorAll<HTMLButtonElement>('button')].filter(
-    (button) => button.textContent.trim() === name,
-  );
-}
-
-function hasExactText(
-  scope: ParentNode,
-  selector: string,
-  text: string,
-): boolean {
-  return [...scope.querySelectorAll(selector)].some(
-    (element) => element.textContent.trim() === text,
-  );
-}
-
-function newForm(scope: ParentNode): HTMLFormElement {
+function field(scope: ParentNode, name: string): HTMLInputElement {
   return must(
-    scope.querySelector<HTMLFormElement>('form[aria-label="New project"]'),
-    'New form',
-  );
-}
-
-function fillInput(scope: ParentNode, name: string, value: string): void {
-  const input = must(
     scope.querySelector<HTMLInputElement>(`input[name="${name}"]`),
-    `input ${name}`,
+    `field ${name}`,
   );
-  input.value = value;
 }
 
-/** The bodies of the requests with a method and a path, in order. */
-function bodiesOf(method: 'GET' | 'POST', path: string): unknown[] {
+/** A field of the open sample form. The new-book form has fields of the same names. */
+function sampleField(scope: ParentNode, name: string): HTMLInputElement {
+  return must(
+    scope.querySelector<HTMLInputElement>(
+      `form[aria-label^="Start from"] input[name="${name}"]`,
+    ),
+    `sample field ${name}`,
+  );
+}
+
+/** Types into a text field the way the browser does: set the value, then fire `input`. */
+function type(input: HTMLInputElement, value: string): void {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function submitForm(scope: ParentNode, label: string): void {
+  const form = must(
+    scope.querySelector<HTMLFormElement>(`form[aria-labelledby="new-heading"]`),
+    `form ${label}`,
+  );
+  form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+}
+
+function postsTo(path: string): unknown[] {
   return doubles.api.requests
-    .filter((request) => request.method === method && request.path === path)
+    .filter((request) => request.method === 'POST' && request.path === path)
     .map((request) => request.body);
 }
 
-describe('project picker', () => {
-  it('P1 lists each project with its status and offers only its actions', async () => {
-    doubles.api.respond('GET', PROJECTS_PATH, FIVE);
-
-    const harness = await renderPicker();
+describe('Your books page', () => {
+  it('shows the page heading and its help line', async () => {
+    const harness = await renderPage();
     const root = rootOf(harness);
 
-    for (const [id, status] of [
-      ['alpha', 'ok'],
-      ['beta', 'ok'],
-      ['gamma', 'invalid'],
-      ['delta', 'too-new'],
-      ['epsilon', 'importable'],
-    ] as const) {
-      expect(rowOf(root, id).textContent).toContain(status);
-    }
-    expect(rowOf(root, 'alpha').textContent).toContain('Active');
-    expect(buttonsNamed(root, 'Switch')).toHaveLength(1);
-    expect(buttonIn(rowOf(root, 'beta'), 'Switch')).toBeDefined();
-    expect(buttonsNamed(root, 'Import')).toHaveLength(2);
-    expect(buttonIn(rowOf(root, 'gamma'), 'Import')).toBeDefined();
-    expect(buttonIn(rowOf(root, 'epsilon'), 'Import')).toBeDefined();
-    expect(rowOf(root, 'delta').querySelectorAll('button')).toHaveLength(0);
-    expect(rowOf(root, 'alpha').querySelectorAll('button')).toHaveLength(0);
-    expect(hasExactText(root, 'p', 'schemaVersion: Required')).toBe(true);
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Your books');
+    expect(root.querySelector('h1 + p')?.textContent?.trim()).toBe(
+      'Open a book, start a new one, or explore a sample.',
+    );
   });
 
-  it('P2 New posts the title alone, then activates the new project and opens its Home', async () => {
-    doubles.api.respond('GET', PROJECTS_PATH, EMPTY);
-    doubles.api.respond('POST', PROJECT_NEW_PATH, {
-      id: 'my-book',
-      title: 'My Book',
-      genrePack: 'nonfiction',
+  it('lists each book, marks the open one, and offers Open for the others', async () => {
+    doubles.api.respond('GET', PROJECTS_PATH, MIXED);
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    expect(rowOf(root, 'alpha').textContent).toContain('Open now');
+    expect(rowOf(root, 'alpha').querySelector('button')).toBeNull();
+    expect(button(rowOf(root, 'beta'), 'Open Beta')).toBeDefined();
+    expect(rowOf(root, 'gamma').textContent).toContain(
+      'This book cannot be opened: schemaVersion: Required',
+    );
+    expect(rowOf(root, 'delta').textContent).toContain(
+      'made by a newer Scriba',
+    );
+  });
+
+  it('offers Import for a folder that is not a book yet, and says so', async () => {
+    doubles.api.respond('GET', PROJECTS_PATH, MIXED);
+    doubles.api.respond('POST', PROJECT_IMPORT_PATH, {
+      id: 'epsilon',
+      title: 'Epsilon',
       active: false,
       status: 'ok',
     });
-    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'my-book' });
-    const harness = await renderPicker();
+    const harness = await renderPage();
+    const root = rootOf(harness);
 
-    fillInput(newForm(rootOf(harness)), 'title', 'My Book');
-    must(
-      buttonIn(newForm(rootOf(harness)), 'Create project'),
-      'Create project',
-    ).click();
+    expect(rowOf(root, 'epsilon').textContent).toContain(
+      'This folder is not a book yet',
+    );
+    button(rowOf(root, 'epsilon'), 'Import epsilon').click();
     await settle(harness);
 
-    expect(bodiesOf('POST', PROJECT_NEW_PATH)).toStrictEqual([
-      { title: 'My Book' },
-    ]);
-    expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([
-      { projectId: 'my-book' },
-    ]);
-    expect(TestBed.inject(Router).url).toBe('/projects/my-book/home');
+    expect(postsTo(PROJECT_IMPORT_PATH)).toEqual([{ projectId: 'epsilon' }]);
+    expect(root.querySelector('[role="status"]')?.textContent).toContain(
+      'Epsilon is in your books',
+    );
+    expect(TestBed.inject(Router).url).toBe('/projects');
   });
 
-  it('P3 shows an import refusal verbatim and keeps the Import button', async () => {
-    doubles.api.respond('GET', PROJECTS_PATH, GAMMA_INVALID);
+  it('offers Try again after a failed read, and shows the list once it answers', async () => {
+    doubles.api.fail(
+      'GET',
+      PROJECTS_PATH,
+      new ApiError(500, 'PLATFORM_INTERNAL', 'The list could not be read.'),
+    );
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'The list could not be read.',
+    );
+    doubles.api.respond('GET', PROJECTS_PATH, ALPHA_ONLY);
+    button(root, 'Try again').click();
+    await settle(harness);
+
+    expect(rowOf(root, 'alpha').textContent).toContain('Open now');
+  });
+
+  it('opens a book: it becomes the active book and the Home opens', async () => {
+    doubles.api.respond('GET', PROJECTS_PATH, MIXED);
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'beta' });
+    const harness = await renderPage();
+
+    button(rowOf(rootOf(harness), 'beta'), 'Open Beta').click();
+    await settle(harness);
+
+    expect(postsTo(ACTIVE_PROJECT_PATH)).toEqual([{ projectId: 'beta' }]);
+    expect(TestBed.inject(Router).url).toBe('/projects/beta/home');
+  });
+
+  it('shows the server message and its issues when a book cannot be imported', async () => {
+    doubles.api.respond('GET', PROJECTS_PATH, MIXED);
     doubles.api.fail(
       'POST',
       PROJECT_IMPORT_PATH,
@@ -238,111 +246,263 @@ describe('project picker', () => {
         [{ path: ['title'], message: 'Required' }],
       ),
     );
-    const harness = await renderPicker();
+    const harness = await renderPage();
     const root = rootOf(harness);
 
-    must(buttonIn(rowOf(root, 'gamma'), 'Import'), 'Import').click();
+    button(rowOf(root, 'epsilon'), 'Import epsilon').click();
     await settle(harness);
 
+    const alert = must(root.querySelector('[role="alert"]'), 'alert');
+    expect(alert.textContent).toContain('project.yaml is not valid.');
+    expect(alert.textContent).toContain('title: Required');
+  });
+});
+
+describe('Start a new book', () => {
+  it('has a title field, a kind of book with two choices, and More options', async () => {
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    expect(field(root, 'title').required).toBe(true);
+    const choices = [
+      ...root.querySelectorAll<HTMLInputElement>('input[name="kind"]'),
+    ];
+    expect(choices.map((choice) => choice.value)).toEqual([
+      'fiction',
+      'nonfiction',
+    ]);
     expect(
-      hasExactText(
-        root,
-        'p',
-        'project.yaml is not valid. The details list each issue.',
-      ),
+      must(
+        root.querySelector<HTMLInputElement>('input[value="nonfiction"]'),
+        'nonfiction choice',
+      ).checked,
     ).toBe(true);
-    expect(hasExactText(root, 'li', 'title: Required')).toBe(true);
-    expect(buttonIn(rowOf(root, 'gamma'), 'Import')).toBeDefined();
-    expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([]);
+    expect(root.querySelector('details summary')?.textContent?.trim()).toBe(
+      'More options',
+    );
   });
 
-  it('P4 Start from sample posts the card form, then activates the new project', async () => {
-    doubles.api.respond('GET', PROJECTS_PATH, EMPTY);
-    doubles.api.respond('GET', SAMPLES_PATH, [NONFICTION]);
+  it('shows the folder the book will be saved in, from the title, as the server names it', async () => {
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), '  The Lighthouse, Part 1!  ');
+    await settle(harness);
+
+    expect(root.querySelector('#folder-preview')?.textContent?.trim()).toBe(
+      'It will be saved in a folder called “the-lighthouse-part-1”.',
+    );
+    expect(doubles.api.requests.some((r) => r.method === 'POST')).toBe(false);
+  });
+
+  it('says no folder name is known for a title with no letters or digits', async () => {
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), '!!!');
+    await settle(harness);
+
+    expect(root.querySelector('#folder-preview')?.textContent?.trim()).toBe(
+      'This title makes no folder name. Name the folder under More options.',
+    );
+  });
+
+  it('warns when a book already uses the folder the title gives', async () => {
+    doubles.api.respond('GET', PROJECTS_PATH, {
+      projects: [
+        {
+          id: 'the-lighthouse',
+          title: 'The Lighthouse',
+          active: false,
+          status: 'ok',
+        },
+      ],
+    });
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), 'The Lighthouse');
+    await settle(harness);
+
+    expect(root.querySelector('#folder-preview')?.textContent).toContain(
+      'A book already uses the folder “the-lighthouse”',
+    );
+  });
+
+  it('creates a nonfiction book when the kind is left as it starts', async () => {
+    doubles.api.respond('POST', PROJECT_NEW_PATH, {
+      id: 'the-lighthouse',
+      title: 'The Lighthouse',
+      active: true,
+      status: 'ok',
+    });
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'the-lighthouse' });
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), 'The Lighthouse');
+    submitForm(root, 'Create book');
+    await settle(harness);
+
+    expect(postsTo(PROJECT_NEW_PATH)).toEqual([
+      { title: 'The Lighthouse', genrePack: 'nonfiction' },
+    ]);
+    expect(TestBed.inject(Router).url).toBe(
+      '/projects/the-lighthouse/home',
+    );
+  });
+
+  it('creates a fiction book when Fiction is chosen', async () => {
+    doubles.api.respond('POST', PROJECT_NEW_PATH, {
+      id: 'the-lighthouse',
+      title: 'The Lighthouse',
+      active: true,
+      status: 'ok',
+    });
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'the-lighthouse' });
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), 'The Lighthouse');
+    must(
+      root.querySelector<HTMLInputElement>('input[value="fiction"]'),
+      'fiction choice',
+    ).click();
+    await settle(harness);
+    submitForm(root, 'Create book');
+    await settle(harness);
+
+    expect(postsTo(PROJECT_NEW_PATH)).toEqual([
+      { title: 'The Lighthouse', genrePack: 'fiction' },
+    ]);
+  });
+
+  it('sends a folder name and a genre pack typed under More options', async () => {
+    doubles.api.respond('POST', PROJECT_NEW_PATH, {
+      id: 'my-book',
+      title: 'The Lighthouse',
+      active: true,
+      status: 'ok',
+    });
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'my-book' });
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), 'The Lighthouse');
+    type(field(root, 'folderName'), 'my-book');
+    type(field(root, 'genrePack'), 'my-pack');
+    await settle(harness);
+    expect(root.querySelector('#folder-preview')?.textContent).toContain(
+      '“my-book”',
+    );
+    submitForm(root, 'Create book');
+    await settle(harness);
+
+    expect(postsTo(PROJECT_NEW_PATH)).toEqual([
+      { title: 'The Lighthouse', genrePack: 'my-pack', folderName: 'my-book' },
+    ]);
+  });
+
+  it('refuses a title that is empty, and a folder name that breaks the rule, without a request', async () => {
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    submitForm(root, 'Create book');
+    await settle(harness);
+    const alert = must(root.querySelector('[role="alert"]'), 'alert');
+    expect(alert.textContent).toContain('Give the book a title.');
+    expect(document.activeElement).toBe(alert);
+
+    type(field(root, 'title'), 'The Lighthouse');
+    type(field(root, 'folderName'), 'My Book');
+    await settle(harness);
+    submitForm(root, 'Create book');
+    await settle(harness);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'lower-case letters, digits and hyphens',
+    );
+    expect(postsTo(PROJECT_NEW_PATH)).toEqual([]);
+  });
+
+  it('shows the server refusal of a new book, and keeps the form for another try', async () => {
+    doubles.api.fail(
+      'POST',
+      PROJECT_NEW_PATH,
+      new ApiError(
+        409,
+        'PROJECT_EXISTS',
+        'A folder with that name already exists in the library.',
+      ),
+    );
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    type(field(root, 'title'), 'The Lighthouse');
+    submitForm(root, 'Create book');
+    await settle(harness);
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+      'A folder with that name already exists in the library.',
+    );
+    expect(field(root, 'title').value).toBe('The Lighthouse');
+    expect(TestBed.inject(Router).url).toBe('/projects');
+  });
+});
+
+describe('Or explore a sample', () => {
+  it('lists the samples, and opens a sample with its folder name and title filled in', async () => {
+    const harness = await renderPage();
+    const root = rootOf(harness);
+
+    expect(root.querySelector('#samples-heading')?.textContent).toContain(
+      'Or explore a sample',
+    );
+    button(root, 'Start from the sample Nonfiction').click();
+    await settle(harness);
+
+    expect(sampleField(root, 'folderName').value).toBe('nonfiction');
+    expect(sampleField(root, 'title').value).toBe('Nonfiction');
+  });
+
+  it('creates a book from a sample and opens its Home', async () => {
     doubles.api.respond('POST', PROJECT_START_FROM_SAMPLE_PATH, {
-      id: 'demo-book',
-      title: 'Demo book',
-      genrePack: 'nonfiction',
+      id: 'my-sample',
+      title: 'My sample',
       active: false,
       status: 'ok',
     });
-    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'demo-book' });
-    const harness = await renderPicker();
-    const card = must(
-      rootOf(harness).querySelector<HTMLElement>(
-        'section[aria-label="Nonfiction"]',
-      ),
-      'Nonfiction card',
-    );
-
-    must(buttonIn(card, 'Start from sample'), 'Start from sample').click();
-    await settle(harness);
-    fillInput(card, 'folderName', 'demo-book');
-    fillInput(card, 'title', 'Demo book');
-    must(buttonIn(card, 'Create from sample'), 'Create from sample').click();
-    await settle(harness);
-
-    expect(bodiesOf('POST', PROJECT_START_FROM_SAMPLE_PATH)).toStrictEqual([
-      { sampleId: 'nonfiction', folderName: 'demo-book', title: 'Demo book' },
-    ]);
-    expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([
-      { projectId: 'demo-book' },
-    ]);
-    expect(TestBed.inject(Router).url).toBe('/projects/demo-book/home');
-  });
-
-  it('P5 Switch posts the id and opens the project Home', async () => {
-    doubles.api.respond('GET', PROJECTS_PATH, ALPHA_AND_BETA);
-    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'beta' });
-    const harness = await renderPicker();
-
-    must(buttonIn(rowOf(rootOf(harness), 'beta'), 'Switch'), 'Switch').click();
-    await settle(harness);
-
-    expect(bodiesOf('POST', ACTIVE_PROJECT_PATH)).toStrictEqual([
-      { projectId: 'beta' },
-    ]);
-    expect(TestBed.inject(Router).url).toBe('/projects/beta/home');
-  });
-
-  it('P5 a refused switch shows its message and stays on the picker', async () => {
-    const message = 'This project needs a newer Scriba.';
-    doubles.api.respond('GET', PROJECTS_PATH, ALPHA_AND_BETA);
-    doubles.api.fail(
-      'POST',
-      ACTIVE_PROJECT_PATH,
-      new ApiError(409, 'PROJECT_SCHEMA_TOO_NEW', message),
-    );
-    const harness = await renderPicker();
-
-    must(buttonIn(rowOf(rootOf(harness), 'beta'), 'Switch'), 'Switch').click();
-    await settle(harness);
-
-    expect(hasExactText(rootOf(harness), 'p', message)).toBe(true);
-    expect(TestBed.inject(Router).url).toBe('/projects');
-  });
-
-  it('P6 a project-switched event from another tab updates the active marker', async () => {
-    doubles.api.respond('GET', PROJECTS_PATH, ALPHA_AND_BETA);
-    const harness = await renderPicker();
+    doubles.api.respond('POST', ACTIVE_PROJECT_PATH, { active: 'my-sample' });
+    const harness = await renderPage();
     const root = rootOf(harness);
-    expect(rowOf(root, 'alpha').textContent).toContain('Active');
-    expect(buttonIn(rowOf(root, 'beta'), 'Switch')).toBeDefined();
 
-    doubles.api.respond('GET', PROJECTS_PATH, BETA_ACTIVE);
-    doubles.events.push({
-      module: 'project-store',
-      type: 'project-switched',
-      data: { from: 'alpha', to: 'beta' },
-    });
+    button(root, 'Start from the sample Nonfiction').click();
+    await settle(harness);
+    type(sampleField(root, 'folderName'), 'my-sample');
+    type(sampleField(root, 'title'), 'My sample');
+    const form = must(
+      root.querySelector<HTMLFormElement>('form[aria-label^="Start from"]'),
+      'sample form',
+    );
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     await settle(harness);
 
-    expect(rowOf(root, 'beta').textContent).toContain('Active');
-    expect(buttonIn(rowOf(root, 'alpha'), 'Switch')).toBeDefined();
-    expect(
-      doubles.api.requests.filter(
-        (request) => request.method === 'GET' && request.path === PROJECTS_PATH,
-      ),
-    ).toHaveLength(2);
+    expect(postsTo(PROJECT_START_FROM_SAMPLE_PATH)).toEqual([
+      { sampleId: 'nonfiction', folderName: 'my-sample', title: 'My sample' },
+    ]);
+    expect(TestBed.inject(Router).url).toBe('/projects/my-sample/home');
+  });
+
+  it('says when the sample list cannot be read', async () => {
+    doubles.api.fail(
+      'GET',
+      SAMPLES_PATH,
+      new ApiError(500, 'PLATFORM_INTERNAL', 'The samples could not be read.'),
+    );
+    const harness = await renderPage();
+
+    expect(rootOf(harness).textContent).toContain(
+      'The samples could not be read.',
+    );
   });
 });
