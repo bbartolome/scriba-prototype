@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import type { FileReference } from '@bbartolome/scriba-contracts/project-store';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
@@ -31,6 +32,7 @@ import {
 } from 'rxjs';
 import { ApiError } from './api-error';
 import { documentExtensions, documentText } from './markdown-document';
+import { PROJECT_CONTROL_STYLES } from './project-controls';
 import {
   projectFilePath,
   projectFileWritePath,
@@ -92,13 +94,20 @@ function isSaveShortcut(event: KeyboardEvent): boolean {
  */
 @Component({
   selector: 'app-markdown-editor',
+  imports: [MatButton],
+  styles: [PROJECT_CONTROL_STYLES],
   template: `
     <p role="status">{{ statusText() }}</p>
     @if (error(); as message) {
       <p role="alert">{{ message }}</p>
     }
     <div #host></div>
-    <button type="button" [disabled]="readOnly()" (click)="requestSave(true)">
+    <button
+      type="button"
+      matButton="filled"
+      [disabled]="readOnly()"
+      (click)="requestSave(true)"
+    >
       Save
     </button>
   `,

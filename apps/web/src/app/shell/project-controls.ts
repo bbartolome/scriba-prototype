@@ -31,6 +31,10 @@ export const PROJECT_CONTROL_STYLES = `
     font: inherit;
   }
 
+  a:not([matButton]) {
+    color: var(--mat-sys-primary);
+  }
+
   a:focus-visible,
   button:focus-visible,
   select:focus-visible,
