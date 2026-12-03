@@ -47,9 +47,9 @@ function messageOf(error: unknown): string {
 /**
  * The writing view (`/projects/:projectId/write`, with `?path=` naming the chapter). An outline of the
  * chapters with their words and status, a quiet reading page of the chapter's Markdown, and the assistant:
- * the real chat, embedded. On a tablet or a computer the outline and the assistant are columns, and Focus
- * hides them. On a phone the chapters are a row of chips, the assistant is a bottom sheet opened by Ask, and
- * the page is for reading only. The text is read again when its file changes, on a reconcile tick, and it is
+ * the real chat, embedded. On a computer the outline and the assistant are columns, and Focus hides them. On a phone the chapters are a row of chips, the assistant is a bottom sheet opened by Ask, and
+ * the page is for reading only. Below 1040 px (and above a phone) the chapters are a row above the reading and
+ * the assistant sits below it, so the reading keeps its width. The text is read again when its file changes, on a reconcile tick, and it is
  * the page's own read: a reply for another chapter never replaces the current one.
  */
 @Component({
@@ -211,6 +211,43 @@ function messageOf(error: unknown): string {
       inset: 0;
       z-index: 29;
       background: #0006;
+    }
+    /*
+     * Below 1040 px the three columns leave the reading 0 px wide between 600 and 900 px, so the page is one
+     * column there: the chapters are a row of chips above the reading, and the assistant sits below it. A
+     * phone keeps its own rules below.
+     */
+    @media (max-width: 1039px) {
+      .writing:not(.phone) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .writing:not(.phone) .outline {
+        position: static;
+        display: flex;
+        gap: 8px;
+        max-width: 100%;
+        overflow-x: auto;
+        padding-bottom: 4px;
+      }
+      .writing:not(.phone) .outline ol {
+        display: flex;
+        gap: 8px;
+        flex: none;
+      }
+      .writing:not(.phone) .chapter {
+        display: block;
+        flex: none;
+        white-space: nowrap;
+        padding: 10px 16px;
+        border: 1px solid var(--mat-sys-outline-variant);
+        border-radius: 999px;
+      }
+      .writing:not(.phone) .chapter small {
+        display: none;
+      }
+      .writing:not(.phone) .assistant {
+        position: static;
+      }
     }
     /*
      * Phone: one column; chapters as a row of chips; the assistant as a sheet. The rules follow the device
