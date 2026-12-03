@@ -42,6 +42,10 @@ SHL-01 composition root, route table + registration pattern, dev proxy, not-foun
  SHL-24 CI spec fix (test-only) and self-hosted Roboto (ungated; needs nothing)
  SHL-23 phone bottom nav: fits ten items at 390 px (needs 05; superseded by SHL-25)
  SHL-25 one frame: top bar, Studio setup menu, Go anywhere palette, readiness and title (no blockers)  ══> phase:studio
+ SHL-26 project Home and writing view with the assistant (needs 25)
+ SHL-27 guided AI models screen (needs 25)
+ SHL-28 guided Your books, Writing tools and Settings; one page frame (needs 27)
+ SHL-29 project pages on a phone (needs 28)  ══> phase:studio gate
 ```
 
 ### Parallelism
