@@ -35,6 +35,7 @@ import {
   MarkdownPreview,
   PHONE_QUERY,
   PROJECT_CONTROL_STYLES,
+  type SaveState,
   SSE_CLIENT,
 } from '../../shell';
 import { projectFilePath, readCopy } from '../../shell/project-store-copies';
@@ -140,7 +141,7 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
 
 /**
  * The files of the active project at `/projects/:projectId/files`: a tree of the project's files and
- * a read-only Markdown preview of the file in `?path=`. The tree is read again on each files-changed
+ * the file in `?path=`, in the editor or, on a phone that is not editing, a read-only Markdown preview. The tree is read again on each files-changed
  * event for the project and on each reconcile tick; the open file is read again when an event names
  * its path or a tick arrives.
  */
@@ -193,13 +194,9 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
         min-width: 0;
       }
 
-      .note {
-        margin: 0 0 8px;
-        color: var(--mat-sys-on-surface-variant);
-      }
-
-      /* A phone's All files and Check grounding sit side by side or wrap, 8 px apart (SHL-29 rework). */
-      .back {
+      /* A phone's Edit, All files and Check grounding sit side by side or wrap, 8 px apart (SHL-29 rework). */
+      .back,
+      .edit {
         margin: 0 8px 8px 0;
       }
 
@@ -273,9 +270,16 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
         [class.open]="selected() !== undefined"
       >
         @if (phone() && selected() !== undefined) {
-          <p class="note">
-            Reading only on a phone. Edit on a tablet or computer.
-          </p>
+          @if (!editorShown() && content() !== undefined) {
+            <button
+              type="button"
+              class="edit"
+              matButton="filled"
+              (click)="startEditing()"
+            >
+              Edit this page
+            </button>
+          }
           <a
             class="back"
             matButton="outlined"
@@ -299,9 +303,14 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
           <p role="alert">{{ message }}</p>
         }
         @if (target(); as file) {
-          <div class="editor" [hidden]="!editorShown()">
-            <app-editor-layout [reference]="file" />
-          </div>
+          @for (version of [generation()]; track version) {
+            <div class="editor" [hidden]="!editorShown()">
+              <app-editor-layout
+                [reference]="file"
+                (saveStateChange)="editorState = $event"
+              />
+            </div>
+          }
         }
         @if (!editorShown() && content() !== undefined) {
           <app-markdown-preview [content]="content() ?? ''" />
@@ -375,18 +384,33 @@ export class FilesPage {
   });
 
   /**
+   * Whether a phone is editing the open file. A phone opens a file for reading; Edit this page, or a
+   * `?mode=edit` link, starts editing. A tablet or a desktop always edits.
+   */
+  protected readonly editing = signal(false);
+
+  /** A new number mounts a new editor, which reads the file again. */
+  protected readonly generation = signal(0);
+
+  /** The state the mounted editor last reported. */
+  protected editorState: SaveState = 'saved';
+
+  /**
    * The file the editor is mounted on. It follows each new file, and keeps the last file when
-   * `?path=` is removed. On a phone it is not mounted until a file is open on a larger class.
+   * `?path=` is removed. On a phone it is not mounted until the author starts editing.
    */
   protected readonly target = linkedSignal<
-    { reference: FileTarget | undefined; phone: boolean },
+    { reference: FileTarget | undefined; reading: boolean },
     FileTarget | undefined
   >({
-    source: () => ({ reference: this.reference(), phone: this.phone() }),
+    source: () => ({
+      reference: this.reference(),
+      reading: this.phone() && !this.editing(),
+    }),
     computation: (source, previous) => {
       if (
         source.reference !== undefined &&
-        (!source.phone || previous?.value !== undefined)
+        (!source.reading || previous?.value !== undefined)
       ) {
         return source.reference;
       }
@@ -394,10 +418,10 @@ export class FilesPage {
     },
   });
 
-  /** The editor shows on a larger class, for a selected file that reads. */
+  /** The editor shows for a selected file that reads: always on a larger class, on a phone while editing. */
   protected readonly editorShown = computed(
     () =>
-      !this.phone() &&
+      (!this.phone() || this.editing()) &&
       this.selected() !== undefined &&
       this.fileFailure() === undefined,
   );
@@ -412,6 +436,16 @@ export class FilesPage {
   private readonly injector = inject(Injector);
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
   private readonly preview = viewChild<ElementRef<HTMLElement>>('preview');
+
+  /**
+   * Starts editing on a phone. A saved editor kept from before is mounted anew, so it shows the file as it
+   * is now; one with unsaved text is kept.
+   */
+  protected startEditing(): void {
+    if (this.editorState === 'saved') this.generation.update((n) => n + 1);
+    this.editing.set(true);
+    this.preview()?.nativeElement.focus();
+  }
 
   /**
    * On a phone the open file sits above the list, so a tap on a file has a visible result: the file's place takes
@@ -533,17 +567,22 @@ export class FilesPage {
     // The file in `?path=`: a link in the tree changes the query, and the page shows the new file.
     this.route.queryParamMap
       .pipe(
-        map((params) => params.get('path') ?? undefined),
-        distinctUntilChanged(),
+        map((params) => ({
+          path: params.get('path') ?? undefined,
+          edit: params.get('mode') === 'edit',
+        })),
+        distinctUntilChanged((a, b) => a.path === b.path && a.edit === b.edit),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((path) => {
+      .subscribe(({ path, edit }) => {
         const previous = this.selected();
+        this.editing.set(edit);
         this.selected.set(path);
+        if (path === previous) return;
         this.content.set(undefined);
         this.fileFailure.set(undefined);
         this.fileReads.next(path);
-        if (path !== previous) this.focusOpenFile(path);
+        this.focusOpenFile(path);
       });
 
     // The passage of a search result: a tree link drops the offset, so its file is shown at the top.

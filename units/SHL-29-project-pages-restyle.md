@@ -31,7 +31,7 @@ The pages that SHL-25 to SHL-28 did not restyle (Files, Manuscript, Review and S
 - The device class (`DeviceClassService`) decides the behaviour (the editor and the reading note). The CSS query decides the sizes, and the two agree on every phone size.
 
 ### Files on a phone
-- The phone rule of the files page stays: no editor is mounted on a phone, and the open file is read only. The page says "Reading only on a phone. Edit on a tablet or computer." above the file.
+- Revised on 2026-12-03 (owner request): a phone opens a file for reading, with no editor mounted; Edit this page above the file, or a `?mode=edit` link, opens it in the editor.
 - A tap on a file in the tree opens it above the list. On a phone the preview takes `order: -2`, the file's version history `order: -1`, and the list stays last, so a draft's history reads with the file. The preview takes focus, so the file is on screen, and "All files" closes it and returns the focus to the list.
 - The focus moves only when the open file changes, on a phone. A tablet or a computer keeps its focus, and their layout is unchanged.
 - The tree rows, the search results and the version history are 44 px tall on a phone.
@@ -69,7 +69,7 @@ The pages that SHL-25 to SHL-28 did not restyle (Files, Manuscript, Review and S
 
 - [x] Buttons, fields and selects on Files, Manuscript, Review and Story maps share one look: Material buttons, Material tokens in light and dark, a visible focus ring, and a visible selected state for the version and the diff's layout toggles (`project-pages.e2e.ts`, each page; `files-page.spec.ts` T13 and T14; `review-page.spec.ts` R1).
 - [x] On a phone, 390 by 844 and 844 by 390, every control of the four pages is at least 44 px tall and every field is 16 px (`project-pages.e2e.ts`, the three pages, at both sizes; `project-controls.spec.ts` P1 for the class).
-- [x] A tap on a file on a phone shows it first and focused, with "Reading only on a phone" and an All files link that returns to the list; no editor mounts on a phone (`project-pages.e2e.ts` Files, both sizes; `files-page.spec.ts` T9, T13).
+- [x] A tap on a file on a phone shows it first and focused, with Edit this page and an All files link that returns to the list; no editor mounts on a phone (`project-pages.e2e.ts` Files, both sizes; `files-page.spec.ts` T9, T13).
 - [x] Suggestions wrap on a phone and on a desktop; the editable side still edits (`diff-view.spec.ts` W1, W2; `project-pages.e2e.ts` Review, both sizes).
 - [x] The review group heading is a title with a local date and the run id as secondary text (`review-page.spec.ts` R1; `project-pages.e2e.ts` Review).
 - [x] An empty book's Home and writing view say what to do and where it is accepted, and name the AI model requirement with a link (`home-page.spec.ts` HP6, HP6b; `writing-page.spec.ts` W5, W5b, W5c; `project-pages.e2e.ts` empty book).

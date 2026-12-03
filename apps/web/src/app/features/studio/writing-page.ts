@@ -57,7 +57,7 @@ function messageOf(error: unknown): string {
  * The writing view (`/projects/:projectId/write`, with `?path=` naming the chapter). An outline of the
  * chapters with their words and status, a quiet reading page of the chapter's Markdown, and the assistant:
  * the real chat, embedded. On a computer the outline and the assistant are columns, and Focus hides them. On a phone the chapters are a row of chips, the assistant is a bottom sheet opened by Ask, and
- * the page is for reading only. Below 1040 px (and above a phone) the chapters are a row above the reading and
+ * Edit this page opens the chapter in the editor. Below 1040 px (and above a phone) the chapters are a row above the reading and
  * the assistant sits below it, so the reading keeps its width. The text is read again when its file changes, on a reconcile tick, and it is
  * the page's own read: a reply for another chapter never replaces the current one.
  */
@@ -390,22 +390,18 @@ function messageOf(error: unknown): string {
 
       <section class="reading" aria-label="Chapter">
         <div class="tools">
-          @if (phone()) {
-            <p class="note">
-              Reading only on a phone. Edit on a tablet or computer.
-            </p>
-          } @else {
-            @if (projectLinks(); as links) {
-              @if (current(); as path) {
-                <a
-                  class="pill"
-                  [routerLink]="links.files"
-                  [queryParams]="{ path }"
-                >
-                  Edit this page
-                </a>
-              }
+          @if (projectLinks(); as links) {
+            @if (current(); as path) {
+              <a
+                class="pill"
+                [routerLink]="links.files"
+                [queryParams]="phone() ? { path, mode: 'edit' } : { path }"
+              >
+                Edit this page
+              </a>
             }
+          }
+          @if (!phone()) {
             <button
               type="button"
               class="pill"

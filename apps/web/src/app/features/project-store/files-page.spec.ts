@@ -306,7 +306,7 @@ describe('FilesPage', () => {
     },
   );
 
-  it('T9 on a phone the file shows in the read-only preview, with no editor', async () => {
+  it('T9 on a phone the file opens for reading, with no editor until Edit this page', async () => {
     restoreMatchMedia();
     stubMatchMedia(390, 844);
     const doubles = createShellTestDoubles();
@@ -326,6 +326,17 @@ describe('FilesPage', () => {
       (button) => button.textContent?.trim() === 'Save',
     );
     expect(saves).toHaveLength(0);
+
+    const edit = Array.from(root(harness).querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Edit this page',
+    );
+    edit?.click();
+    await settle(harness);
+
+    expect(root(harness).querySelector('app-markdown-editor')).not.toBeNull();
+    expect(
+      root(harness).querySelector('div.editor')?.hasAttribute('hidden'),
+    ).toBe(false);
   });
 
   it('T13 a phone tap on a file puts the file first and focuses it, with a way back to the list', async () => {
@@ -345,8 +356,8 @@ describe('FilesPage', () => {
 
     expect(preview?.classList.contains('open')).toBe(true);
     expect(document.activeElement).toBe(preview);
-    expect(root(harness).querySelector('.note')?.textContent).toContain(
-      'Reading only on a phone',
+    expect(root(harness).querySelector('.edit')?.textContent).toContain(
+      'Edit this page',
     );
 
     const back = Array.from(root(harness).querySelectorAll('a')).find(
@@ -362,7 +373,7 @@ describe('FilesPage', () => {
     );
   });
 
-  it('T14 on a desktop a tap on a file keeps the focus where it was, with no reading note or All files link', async () => {
+  it('T14 on a desktop a tap on a file keeps the focus where it was, with no Edit button or All files link', async () => {
     const doubles = createShellTestDoubles();
     doubles.api.respond('GET', LIST, { entries: TREE });
     doubles.api.respond('GET', READ, read('sources/outline.md', OUTLINE));
@@ -371,7 +382,7 @@ describe('FilesPage', () => {
     linkNamed(harness, 'outline.md')?.click();
     await settle(harness);
 
-    expect(root(harness).querySelector('.note')).toBeNull();
+    expect(root(harness).querySelector('.edit')).toBeNull();
     expect(root(harness).querySelector('.back')).toBeNull();
     expect(document.activeElement).not.toBe(
       root(harness).querySelector('section.preview'),
@@ -802,5 +813,31 @@ describe('FilesPage with the editor (PST-34)', () => {
         request.params?.['path'] === 'drafts/ch1.md',
     );
     expect(readAfterSave).toBeGreaterThan(save);
+  });
+
+  it('E8 a phone ?mode=edit link opens the editor and saves with the base hash', async () => {
+    restoreMatchMedia();
+    stubMatchMedia(390, 844);
+    const doubles = createShellTestDoubles();
+    doubles.api.respond('GET', LIST, { entries: TREE });
+    doubles.api.respond('GET', READ, read('sources/outline.md', OUTLINE));
+    doubles.api.respond('POST', WRITE, {
+      path: 'sources/outline.md',
+      hash: HASH2,
+      mtime: MTIME,
+    });
+    const harness = await render(
+      doubles,
+      '/projects/p1/files?path=sources/outline.md&mode=edit',
+    );
+
+    typeAtEnd(harness, FIRST_EDIT);
+    await clickSave(harness);
+
+    expect(writesOf(doubles)[0]?.body).toEqual({
+      path: 'sources/outline.md',
+      content: OUTLINE + FIRST_EDIT,
+      baseHash: HASH,
+    });
   });
 });

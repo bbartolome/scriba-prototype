@@ -85,6 +85,22 @@ import { MarkdownPreview } from './markdown-preview';
       gap: 8px;
     }
 
+    .toggle button {
+      min-height: 44px;
+      min-width: 6rem;
+      border: 1px solid var(--mat-sys-outline);
+      border-radius: 22px;
+      background: transparent;
+      color: var(--mat-sys-on-surface);
+      font: inherit;
+    }
+
+    .toggle button[aria-pressed='true'] {
+      border-color: transparent;
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
+    }
+
     .preview {
       overflow: auto;
     }
