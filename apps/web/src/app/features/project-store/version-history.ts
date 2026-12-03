@@ -106,6 +106,18 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
         min-height: 44px;
         padding-block: 0.5rem;
       }
+
+      .confirm {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .confirm > p {
+        flex-basis: 100%;
+        margin: 0;
+      }
     `,
   ],
   template: `
@@ -155,7 +167,7 @@ function outcomeOf<T>(source: Observable<T>): Observable<Outcome<T>> {
         </button>
       }
       @if (confirming()) {
-        <div role="group" aria-label="Confirm restore">
+        <div class="confirm" role="group" aria-label="Confirm restore">
           <p>
             Restore this version? The current text is saved as a new version
             first.

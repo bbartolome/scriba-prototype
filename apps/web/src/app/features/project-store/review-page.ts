@@ -182,6 +182,14 @@ function stringsOf(value: unknown): string[] {
         color: var(--mat-sys-on-surface-variant);
       }
 
+      /* The check's summary, its time and its badge, with 8 px between them (SHL-29 rework). */
+      .grounding {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+      }
+
       .panel {
         display: grid;
         gap: 12px;

@@ -48,25 +48,38 @@ function restoreMessage(id: string): string {
 @Component({
   selector: 'app-snapshots-panel',
   imports: [MatButton],
-  styles: [PROJECT_CONTROL_STYLES],
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      .new,
+      li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+    `,
+  ],
   template: `
     <section>
       <h2>Snapshots</h2>
 
-      <input
-        type="text"
-        aria-label="Snapshot label"
-        [disabled]="!editable()"
-        (input)="label.set($any($event.target).value)"
-      />
-      <button
-        type="button"
-        matButton="filled"
-        [disabled]="!canCreate()"
-        (click)="create()"
-      >
-        Snapshot
-      </button>
+      <div class="new">
+        <input
+          type="text"
+          aria-label="Snapshot label"
+          [disabled]="!editable()"
+          (input)="label.set($any($event.target).value)"
+        />
+        <button
+          type="button"
+          matButton="filled"
+          [disabled]="!canCreate()"
+          (click)="create()"
+        >
+          Snapshot
+        </button>
+      </div>
 
       @if (failure(); as message) {
         <p role="alert">{{ message }}</p>

@@ -108,7 +108,22 @@ function confirmMessage(errors: number): string {
 @Component({
   selector: 'app-preflight-panel',
   imports: [RouterLink, MatButton],
-  styles: [PROJECT_CONTROL_STYLES],
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      .exports {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      li[data-finding] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 8px;
+      }
+    `,
+  ],
   template: `
     <section>
       <h2>Preflight</h2>
@@ -150,7 +165,7 @@ function confirmMessage(errors: number): string {
         }
       }
 
-      <div>
+      <div class="exports">
         @for (format of formats; track format) {
           <button type="button" matButton="outlined" (click)="exportAs(format)">
             Export {{ format }}

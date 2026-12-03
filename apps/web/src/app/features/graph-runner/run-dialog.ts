@@ -163,6 +163,18 @@ function modeOf(value: InputValue | undefined): 'text' | 'file' {
       [data-run-error] {
         color: var(--mat-sys-error);
       }
+      /* The field's label on its own line, its controls below with 8 px between them (SHL-29 rework). */
+      [data-run-field],
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      [data-run-field] > p {
+        flex-basis: 100%;
+        margin: 0;
+      }
     `,
   ],
 })
