@@ -270,10 +270,20 @@ function createSplit(
   styles: `
     :host {
       display: block;
+      min-width: 0;
+      max-width: 100%;
     }
     .diff-view {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 8px;
+      min-width: 0;
+    }
+    /* A line wider than the box scrolls inside it, so the diff does not widen the card or the page. */
+    .diff-body {
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
     }
     .diff-header {
       display: flex;

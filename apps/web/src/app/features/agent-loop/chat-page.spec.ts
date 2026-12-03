@@ -1084,6 +1084,40 @@ describe('chat page write diffs and the review link (AGL-14)', () => {
     );
   });
 
+  it('V5 a diff with a line wider than the column scrolls in its own box, and the chat stays one column', async () => {
+    const doubles = createShellTestDoubles();
+    registerInitialReads(doubles);
+    const harness = await render(doubles);
+
+    pushWriteCard(doubles, {
+      path: 'notes/a.md',
+      base: 'Old line\n',
+      proposed: `${'x'.repeat(600)}\n`,
+    });
+    await settle(harness);
+
+    const root = page(harness);
+    const chat = root.querySelector<HTMLElement>('.chat');
+    const turn = root.querySelector<HTMLElement>('article.turn');
+    const card = root.querySelector<HTMLElement>('app-tool-call-card');
+    const diffBody = root.querySelector<HTMLElement>(
+      'app-diff-view .diff-body',
+    );
+    expect(chat).not.toBeNull();
+    expect(turn).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(diffBody).not.toBeNull();
+    if (!chat || !turn || !card || !diffBody) return;
+
+    // The chat's one column is a fraction of the page, not the diff's width: the grid tracks cannot grow to fit it.
+    expect(getComputedStyle(chat).gridTemplateColumns).toBe('minmax(0, 1fr)');
+    expect(getComputedStyle(turn).gridTemplateColumns).toBe('minmax(0, 1fr)');
+    expect(getComputedStyle(turn).minWidth).toBe('0px');
+    expect(getComputedStyle(card).minWidth).toBe('0px');
+    // The diff is its own scroll box, so a long line is scrolled inside it.
+    expect(getComputedStyle(diffBody).overflowX).toBe('auto');
+  });
+
   it('V2 the review link of a run appears with its pending change IDs and goes when a queue event accepts them', async () => {
     const doubles = createShellTestDoubles();
     registerInitialReads(doubles);

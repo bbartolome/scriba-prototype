@@ -165,8 +165,10 @@ function checkedOf(event: Event): boolean {
     :host {
       display: block;
     }
+    /* One column that is never wider than the page: a wide diff scrolls in its own box, it does not widen the chat. */
     .chat {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.75rem;
       max-width: 48rem;
       margin-inline: auto;
@@ -252,9 +254,17 @@ function checkedOf(event: Event): boolean {
       padding: 0;
       list-style: none;
     }
+    .stream {
+      min-width: 0;
+    }
     .turn {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.5rem;
+      min-width: 0;
+    }
+    .turn > * {
+      min-width: 0;
     }
     .intent {
       margin: 0;
