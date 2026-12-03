@@ -1,5 +1,6 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { MatButton } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import type {
   GraphSummary,
@@ -12,6 +13,7 @@ import {
   API_CLIENT,
   DeviceClassService,
   SSE_CLIENT,
+  PROJECT_CONTROL_STYLES,
 } from '../../shell';
 import {
   currentRunCopy,
@@ -48,22 +50,25 @@ interface GraphRow {
  * latest run status (read-only). Create, rename and delete are offered on tablet and desktop only.
  */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, MatButton],
   selector: 'app-graph-list-page',
-  styles: `
-    :host {
-      display: block;
-      box-sizing: border-box;
-      min-width: 0;
-      padding: 16px;
-      overflow-wrap: anywhere;
-    }
-    @media (min-width: 600px) {
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
       :host {
-        padding: 24px;
+        display: block;
+        box-sizing: border-box;
+        min-width: 0;
+        padding: 16px;
+        overflow-wrap: anywhere;
       }
-    }
-  `,
+      @media (min-width: 600px) {
+        :host {
+          padding: 24px;
+        }
+      }
+    `,
+  ],
   template: `
     <h2>Graphs</h2>
     @if (failure(); as message) {
@@ -87,7 +92,9 @@ interface GraphRow {
           <option value="story">Story</option>
           <option value="recipe">Recipe</option>
         </select>
-        <button type="button" (click)="create()">Create</button>
+        <button matButton="filled" type="button" (click)="create()">
+          Create
+        </button>
       </div>
     }
     @if (rows().length === 0) {
@@ -116,7 +123,11 @@ interface GraphRow {
             <span>{{ row.status }}</span>
           }
           @if (controls()) {
-            <button type="button" (click)="startRename(row.graph.id)">
+            <button
+              matButton="outlined"
+              type="button"
+              (click)="startRename(row.graph.id)"
+            >
               Rename
             </button>
             @if (renaming() === row.graph.id) {
@@ -127,11 +138,21 @@ interface GraphRow {
                 [value]="renameName()"
                 (input)="renameName.set($any($event.target).value)"
               />
-              <button type="button" (click)="saveRename(row.graph.id)">
+              <button
+                matButton="outlined"
+                type="button"
+                (click)="saveRename(row.graph.id)"
+              >
                 Save name
               </button>
             }
-            <button type="button" (click)="remove(row.graph.id)">Delete</button>
+            <button
+              matButton="outlined"
+              type="button"
+              (click)="remove(row.graph.id)"
+            >
+              Delete
+            </button>
           }
         </li>
       }

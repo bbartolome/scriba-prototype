@@ -60,7 +60,13 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
-import { API_CLIENT, ApiError, SSE_CLIENT } from '../../shell';
+import { MatButton } from '@angular/material/button';
+import {
+  API_CLIENT,
+  ApiError,
+  PROJECT_CONTROL_STYLES,
+  SSE_CLIENT,
+} from '../../shell';
 import { ToolForm } from '../tool-registry/tool-registry.routes';
 import {
   chipDropRefusalOf,
@@ -305,6 +311,7 @@ interface DialogState {
  */
 @Component({
   imports: [
+    MatButton,
     Vflow,
     ToolForm,
     CdkDrag,
@@ -346,6 +353,7 @@ interface DialogState {
           @for (tool of palette(); track tool.name) {
             <li [attr.data-tool]="tool.name">
               <button
+                matButton="outlined"
                 type="button"
                 [disabled]="!editable()"
                 (click)="addTool(tool.name)"
@@ -405,20 +413,32 @@ interface DialogState {
           [value]="newLabel()"
           (input)="newLabel.set($any($event.target).value)"
         />
-        <button type="button" [disabled]="!editable()" (click)="add()">
+        <button
+          matButton="outlined"
+          type="button"
+          [disabled]="!editable()"
+          (click)="add()"
+        >
           Add
         </button>
         <button
+          matButton="outlined"
           type="button"
           [disabled]="!editable()"
           (click)="deleteSelected()"
         >
           Delete selected
         </button>
-        <button type="button" [disabled]="!editable()" (click)="save()">
+        <button
+          matButton="filled"
+          type="button"
+          [disabled]="!editable()"
+          (click)="save()"
+        >
           Save
         </button>
         <button
+          matButton="outlined"
           type="button"
           data-arrange
           [disabled]="!editable()"
@@ -428,6 +448,7 @@ interface DialogState {
         </button>
         @if (!isStory()) {
           <button
+            matButton="filled"
             type="button"
             data-run
             [disabled]="runBlocked() || !editable()"
@@ -439,7 +460,14 @@ interface DialogState {
             <p data-run-status>{{ runStatusOf(run) }}</p>
           }
           @if (currentRun()?.status === 'running') {
-            <button type="button" data-stop (click)="stop()">Stop</button>
+            <button
+              matButton="outlined"
+              type="button"
+              data-stop
+              (click)="stop()"
+            >
+              Stop
+            </button>
           }
           <ul data-run-reasons class="run-reasons">
             @for (issue of blocking(); track $index) {
@@ -479,6 +507,7 @@ interface DialogState {
                 </select>
                 @if (node.path) {
                   <button
+                    matButton="outlined"
                     type="button"
                     data-open-file
                     (click)="openFile(node.path)"
@@ -643,6 +672,7 @@ interface DialogState {
                       >
                         {{ chipTextOf(chip) }}
                         <button
+                          matButton="outlined"
                           type="button"
                           data-remove
                           [attr.aria-label]="'Remove ' + chipTextOf(chip)"
@@ -684,6 +714,7 @@ interface DialogState {
                   ctx.data().kind === 'tool' || ctx.data().kind === 'output'
                 ) {
                   <button
+                    matButton="outlined"
                     type="button"
                     data-run-to-here
                     [disabled]="!editable() || runBlocked()"
@@ -709,119 +740,122 @@ interface DialogState {
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      height: 100%;
-    }
-    vflow {
-      height: 70vh;
-    }
-    .vnode {
-      min-width: 160px;
-      border: 1px solid var(--mat-sys-outline);
-      border-radius: 6px;
-      padding: 4px 8px;
-      background: var(--mat-sys-surface-container);
-      color: var(--mat-sys-on-surface);
-    }
-    .vnode.issue {
-      border-color: var(--mat-sys-error);
-      border-width: 2px;
-    }
-    .vnode-head {
-      display: flex;
-      gap: 8px;
-    }
-    .port-row {
-      display: block;
-      /* Two rows closer than the library's magnet radius (20 px) overlap: a drop lands on the later row. */
-      min-height: 40px;
-    }
-    circle.issue {
-      stroke: var(--mat-sys-error);
-      stroke-width: 3px;
-    }
-    .story-panel {
-      border-top: 1px solid var(--mat-sys-outline-variant);
-      padding: 4px 0;
-    }
-    [data-badge] {
-      margin-left: 4px;
-      padding: 0 4px;
-      border: 1px solid var(--mat-sys-error);
-      border-radius: 8px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
-    }
-    .chip {
-      display: inline-block;
-      margin-left: 4px;
-      padding: 0 4px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      border-radius: 8px;
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-    }
-    .port-glyph.port-text {
-      color: var(--mat-sys-primary);
-    }
-    .port-glyph.port-entity {
-      color: var(--mat-sys-tertiary);
-    }
-    .port-glyph.port-style {
-      color: var(--mat-sys-secondary);
-    }
-    .badge[data-status='idle'] {
-      background: var(--mat-sys-surface-variant);
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .badge[data-status='queued'] {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-    }
-    .badge[data-status='running'] {
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
-    }
-    .badge[data-status='done'] {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
-    }
-    .badge[data-status='error'] {
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
-    }
-    .badge[data-status='stopped'] {
-      background: var(--mat-sys-surface-container-highest);
-      color: var(--mat-sys-on-surface);
-    }
-    .canvas-row {
-      display: flex;
-      gap: 12px;
-      align-items: flex-start;
-    }
-    .canvas-row vflow {
-      flex: 1;
-      min-width: 0;
-    }
-    .entities {
-      display: grid;
-      gap: 4px;
-      align-content: start;
-      width: 220px;
-      flex: none;
-    }
-    .drop-reason {
-      /* One line of height when empty, so writing a reason moves no row (C-11). */
-      min-height: 1.4em;
-      margin: 0;
-    }
-    /* The placeholder CDK appends into an entered row is hidden, so the row keeps its size (D14). */
-    :host ::ng-deep .port-row .cdk-drag-placeholder {
-      display: none;
-    }
-  `,
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      :host {
+        display: block;
+        height: 100%;
+      }
+      vflow {
+        height: 70vh;
+      }
+      .vnode {
+        min-width: 160px;
+        border: 1px solid var(--mat-sys-outline);
+        border-radius: 6px;
+        padding: 4px 8px;
+        background: var(--mat-sys-surface-container);
+        color: var(--mat-sys-on-surface);
+      }
+      .vnode.issue {
+        border-color: var(--mat-sys-error);
+        border-width: 2px;
+      }
+      .vnode-head {
+        display: flex;
+        gap: 8px;
+      }
+      .port-row {
+        display: block;
+        /* Two rows closer than the library's magnet radius (20 px) overlap: a drop lands on the later row. */
+        min-height: 40px;
+      }
+      circle.issue {
+        stroke: var(--mat-sys-error);
+        stroke-width: 3px;
+      }
+      .story-panel {
+        border-top: 1px solid var(--mat-sys-outline-variant);
+        padding: 4px 0;
+      }
+      [data-badge] {
+        margin-left: 4px;
+        padding: 0 4px;
+        border: 1px solid var(--mat-sys-error);
+        border-radius: 8px;
+        background: var(--mat-sys-error-container);
+        color: var(--mat-sys-on-error-container);
+      }
+      .chip {
+        display: inline-block;
+        margin-left: 4px;
+        padding: 0 4px;
+        border: 1px solid var(--mat-sys-outline-variant);
+        border-radius: 8px;
+        background: var(--mat-sys-secondary-container);
+        color: var(--mat-sys-on-secondary-container);
+      }
+      .port-glyph.port-text {
+        color: var(--mat-sys-primary);
+      }
+      .port-glyph.port-entity {
+        color: var(--mat-sys-tertiary);
+      }
+      .port-glyph.port-style {
+        color: var(--mat-sys-secondary);
+      }
+      .badge[data-status='idle'] {
+        background: var(--mat-sys-surface-variant);
+        color: var(--mat-sys-on-surface-variant);
+      }
+      .badge[data-status='queued'] {
+        background: var(--mat-sys-secondary-container);
+        color: var(--mat-sys-on-secondary-container);
+      }
+      .badge[data-status='running'] {
+        background: var(--mat-sys-tertiary-container);
+        color: var(--mat-sys-on-tertiary-container);
+      }
+      .badge[data-status='done'] {
+        background: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
+      }
+      .badge[data-status='error'] {
+        background: var(--mat-sys-error-container);
+        color: var(--mat-sys-on-error-container);
+      }
+      .badge[data-status='stopped'] {
+        background: var(--mat-sys-surface-container-highest);
+        color: var(--mat-sys-on-surface);
+      }
+      .canvas-row {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+      }
+      .canvas-row vflow {
+        flex: 1;
+        min-width: 0;
+      }
+      .entities {
+        display: grid;
+        gap: 4px;
+        align-content: start;
+        width: 220px;
+        flex: none;
+      }
+      .drop-reason {
+        /* One line of height when empty, so writing a reason moves no row (C-11). */
+        min-height: 1.4em;
+        margin: 0;
+      }
+      /* The placeholder CDK appends into an entered row is hidden, so the row keeps its size (D14). */
+      :host ::ng-deep .port-row .cdk-drag-placeholder {
+        display: none;
+      }
+    `,
+  ],
 })
 export class CanvasPage {
   private readonly api = inject(API_CLIENT);

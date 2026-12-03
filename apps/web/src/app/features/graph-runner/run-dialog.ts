@@ -13,7 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { InputValue } from '@bbartolome/scriba-contracts/graph-runner';
 import type { FormField } from '@bbartolome/scriba-contracts/tool-registry';
 import { catchError, map, of } from 'rxjs';
-import { API_CLIENT } from '../../shell';
+import { MatButton } from '@angular/material/button';
+import { API_CLIENT, PROJECT_CONTROL_STYLES } from '../../shell';
 import { EntityPicker } from '../tool-registry/tool-registry.routes';
 import { fileListCopy, projectFilesPath } from './graph-runner-contract';
 import type { DialogField, DialogValues, InputField } from './run-state';
@@ -58,7 +59,7 @@ function modeOf(value: InputValue | undefined): 'text' | 'file' {
 }
 
 @Component({
-  imports: [EntityPicker],
+  imports: [EntityPicker, MatButton],
   selector: 'app-run-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -130,6 +131,7 @@ function modeOf(value: InputValue | undefined): 'text' | 'file' {
       }
       <div class="actions">
         <button
+          matButton="filled"
           type="button"
           data-start
           [disabled]="!canStart()"
@@ -137,24 +139,32 @@ function modeOf(value: InputValue | undefined): 'text' | 'file' {
         >
           Start
         </button>
-        <button type="button" data-cancel (click)="cancel.emit()">
+        <button
+          matButton="outlined"
+          type="button"
+          data-cancel
+          (click)="cancel.emit()"
+        >
           Cancel
         </button>
       </div>
     </section>
   `,
-  styles: `
-    section[data-run-dialog] {
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid var(--mat-sys-outline-variant);
-      background: var(--mat-sys-surface-container-high);
-      color: var(--mat-sys-on-surface);
-    }
-    [data-run-error] {
-      color: var(--mat-sys-error);
-    }
-  `,
+  styles: [
+    PROJECT_CONTROL_STYLES,
+    `
+      section[data-run-dialog] {
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--mat-sys-outline-variant);
+        background: var(--mat-sys-surface-container-high);
+        color: var(--mat-sys-on-surface);
+      }
+      [data-run-error] {
+        color: var(--mat-sys-error);
+      }
+    `,
+  ],
 })
 export class RunDialog implements OnInit {
   /** The dialog's heading, for example "Run the whole recipe". */
