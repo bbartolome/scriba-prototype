@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, effect, input, signal } from '@angular/core';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   MatError,
@@ -12,8 +12,10 @@ import { TEXTS } from './providers-texts';
 
 /**
  * The five advanced fields, folded in a details disclosure (SHL-27 decisions: plain names and hints).
- * Each field has its hint under it. A problem replaces the hint as the field's error, and the
- * disclosure opens itself while a field is invalid, so no error hides inside a closed group.
+ * Each field has its hint under it. A problem replaces the hint as the field's error. A problem that
+ * appears opens the disclosure, so no error hides inside a closed group. The disclosure is never
+ * forced shut: after that, the author's own toggle decides, so a field that is typed through an
+ * invalid value (clear it, then type a new number) does not close the group under the author's hand.
  */
 @Component({
   selector: 'app-advanced-settings',
@@ -48,7 +50,7 @@ import { TEXTS } from './providers-texts';
     }
   `,
   template: `
-    <details [open]="hasProblem()">
+    <details [open]="open()" (toggle)="onToggle($event)">
       <summary>{{ texts.advancedHeading }}</summary>
       <mat-form-field class="field" subscriptSizing="dynamic">
         <mat-label>{{ texts.temperatureLabel }}</mat-label>
@@ -139,6 +141,23 @@ export class AdvancedSettings {
   protected readonly hasProblem = computed(
     () => Object.keys(this.problems()).length > 0,
   );
+  /** Whether the disclosure is open: the author's toggle, forced open only when a problem appears. */
+  protected readonly open = signal(false);
+
+  constructor() {
+    // Only a change to "a problem exists" forces the disclosure open. A problem that stays, or one
+    // that is typed through, leaves the author's toggle alone.
+    effect(() => {
+      if (this.hasProblem()) {
+        this.open.set(true);
+      }
+    });
+  }
+
+  /** Follows the author's own toggle, so the open state is the one on screen. */
+  protected onToggle(event: Event): void {
+    this.open.set((event.target as HTMLDetailsElement).open);
+  }
 
   // Each field's error state is its own problem, so the form field shows the message as its error.
   protected readonly matchers = {
