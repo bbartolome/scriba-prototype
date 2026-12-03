@@ -69,6 +69,45 @@ interface GraphRow {
         }
       }
 
+      /* The create form: each label sits beside its field, and the row wraps on a narrow screen. */
+      .create {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-block: 16px;
+      }
+      .create input {
+        flex: 0 1 20rem;
+        min-width: 0;
+      }
+
+      /* One story map per row: its name, its details and its buttons, with a gap between them. */
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        padding-block: 8px;
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
+      }
+      li > a {
+        color: var(--mat-sys-primary);
+        font-weight: 500;
+      }
+      li > span {
+        color: var(--mat-sys-on-surface-variant);
+      }
+      li > input {
+        flex: 0 1 20rem;
+        min-width: 0;
+      }
+
       /* A story map is a touch target on a phone: its name is a 44 px row. */
       @media ${PHONE_QUERY} {
         a {
