@@ -35,6 +35,7 @@ Every unit or e2e spec that encoded the old navigation, what changed, and why. T
 ### Removed
 - `apps/web/src/app/shell/app-nav.spec.ts` (N1 to N11). Its intent moved to `app-frame.spec.ts` (F1, F2), `studio-menu.spec.ts` (M1 to M12) and `go-anywhere.spec.ts`. Removed with `app-nav.ts`.
 - `apps/web/src/app/features/project-store/active-project-nav.spec.ts` (K2a to K2g). The nav slot it tested is gone; the title it checked is now the home link (F3 to F6 in `app-frame.spec.ts`).
+- Also removed with `active-project-nav.ts`: the `activeLabel` computed in `projects-state.ts`, which only the nav read, and the `ActiveProjectNav` re-export in `project-store.routes.ts`. No spec referred to either.
 
 ### New
 - `apps/web/src/app/shell/app-frame.spec.ts` (F1 to F12, F4b): the top bar on each device class, the home link and its title, Alt+[ and Alt+] (including the input guard and the modifier guard), and one top bar across a device change.
