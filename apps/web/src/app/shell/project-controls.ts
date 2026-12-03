@@ -12,7 +12,8 @@ export const PHONE_QUERY =
  * follow the theme. The buttons are Material buttons (`matButton`), which bring their own states; these rules size
  * and outline the controls that are not Material: the fields, and the phone height of the button toggles. The phone
  * text size (16 px for fields, so a phone does not zoom on focus) and the 44 px height of Material buttons and
- * switches are app-wide rules in `styles.css` (SHL-28), so they are not repeated here.
+ * switches are app-wide rules in `styles.css` (SHL-28), so they are not repeated here. For that reason the field
+ * rule sets no font size: a `font` shorthand here would override the 16 px.
  *
  * Selectors are kept simple (no `:is()` or comma lists inside `:not()`), because Angular's emulated encapsulation
  * rewrites each selector of a component's styles.
@@ -29,7 +30,7 @@ export const PROJECT_CONTROL_STYLES = `
     border-radius: 8px;
     background: var(--mat-sys-surface);
     color: var(--mat-sys-on-surface);
-    font: inherit;
+    font-family: inherit;
   }
 
   a:not([matButton]) {
