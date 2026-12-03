@@ -44,6 +44,7 @@ import {
 import { API_CLIENT } from '../../shell/tokens';
 import { ProvidersPanel } from '../providers/providers.routes';
 import { PreferencesStep } from './preferences-step';
+import { SetupPage } from './setup-page';
 import { StepBody } from './step-body';
 
 /** Stands in for the preferences step, which makes its own reads. */
@@ -106,6 +107,10 @@ async function renderSetup(
     remove: { imports: [ProvidersPanel, PreferencesStep] },
     add: { imports: [ProvidersStub, PreferencesStepStub] },
   });
+  // SetupPage caches its view, and the view keeps the directive definitions it was built with.
+  // Overriding SetupPage too gives this test its own SetupPage definition, so no view outlives
+  // this test's StepBody override.
+  TestBed.overrideComponent(SetupPage, {});
   TestBed.configureTestingModule({
     providers: [
       provideRouter([

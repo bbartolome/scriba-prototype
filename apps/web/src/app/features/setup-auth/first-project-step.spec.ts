@@ -32,6 +32,7 @@ import {
   type ShellTestDoubles,
 } from '../../shell/testing/test-doubles';
 import { ProvidersPanel } from '../providers/providers.routes';
+import { SetupPage } from './setup-page';
 import { StepBody } from './step-body';
 
 const STEP_PATH = SETUP_STEP_ROUTE.replace(':step', 'firstProject') as ApiPath;
@@ -151,6 +152,10 @@ async function renderSetup(
     remove: { imports: [ProvidersPanel] },
     add: { imports: [ProvidersStub] },
   });
+  // SetupPage caches its view, and the view keeps the directive definitions it was built with.
+  // Overriding SetupPage too gives this test its own SetupPage definition, so no view outlives
+  // this test's StepBody override.
+  TestBed.overrideComponent(SetupPage, {});
   TestBed.configureTestingModule({
     providers: [
       provideRouter([
