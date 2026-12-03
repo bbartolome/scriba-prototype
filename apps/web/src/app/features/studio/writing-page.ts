@@ -327,6 +327,13 @@ function messageOf(error: unknown): string {
       overflow: auto;
       overscroll-behavior: contain;
     }
+    /* On a short screen (a landscape phone) the sheet is shorter than its content and scrolls: the composer then
+       scrolls with the chat instead of sticking over the New conversation row and the stream. */
+    @media (max-height: 500px) {
+      .writing.phone .assistant {
+        --chat-composer-position: static;
+      }
+    }
     .writing.phone .ask {
       position: fixed;
       right: 16px;

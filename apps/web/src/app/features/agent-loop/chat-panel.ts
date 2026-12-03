@@ -297,7 +297,9 @@ function checkedOf(event: Event): boolean {
       color: var(--mat-sys-on-surface-variant);
     }
     .composer {
-      position: sticky;
+      /* Sticky at the bottom of the scrolling box, unless a host sets --chat-composer-position (the writing view's
+         phone sheet does on a short screen, so the composer covers nothing above it). */
+      position: var(--chat-composer-position, sticky);
       bottom: 0;
       display: grid;
       gap: 0.5rem;

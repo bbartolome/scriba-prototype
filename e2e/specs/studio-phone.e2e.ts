@@ -206,6 +206,20 @@ async function isUncovered(locator: Locator): Promise<boolean> {
   });
 }
 
+/** Whether nothing covers the element at its top, middle and bottom edges: each point's top element is it or inside it. */
+async function isFullyUncovered(locator: Locator): Promise<boolean> {
+  return locator.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    return [box.top + 2, box.top + box.height / 2, box.bottom - 2].every(
+      (y) => {
+        const top = document.elementFromPoint(x, y);
+        return top !== null && element.contains(top);
+      },
+    );
+  });
+}
+
 test.describe('a landscape phone (844 by 390, touch)', () => {
   test.use({
     viewport: { width: 844, height: 390 },
@@ -243,6 +257,13 @@ test.describe('a landscape phone (844 by 390, touch)', () => {
     const close = sheet.getByRole('button', { name: 'Close', exact: true });
     await expectReachable(close);
     expect(await isUncovered(close)).toBe(true);
+    // On a short screen the chat's New conversation row is not under the composer, at its top, middle or bottom.
+    const newConversation = sheet.getByRole('button', {
+      name: 'New conversation',
+      exact: true,
+    });
+    await expect(newConversation).toBeVisible();
+    expect(await isFullyUncovered(newConversation)).toBe(true);
     await expectNoSidewaysScroll(page);
 
     // While the sheet is open the page behind it does not scroll.
