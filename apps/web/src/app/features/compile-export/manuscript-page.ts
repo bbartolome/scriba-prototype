@@ -198,10 +198,14 @@ function isPart(value: string): value is ManuscriptPart {
         color: var(--mat-sys-on-surface-variant);
         user-select: none;
       }
-      /* A phone cannot drag a row (the rows are read only there), so the grip is not shown. */
+      /* A phone cannot drag a row (the rows are read only there), so the grip is not shown, and the name takes a line
+         of its own, with the status, the part and the words under it. */
       @media ${PHONE_QUERY} {
         .grip {
           display: none;
+        }
+        section > ul > li > a {
+          flex: 1 1 100%;
         }
       }
     `,
