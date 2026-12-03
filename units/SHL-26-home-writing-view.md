@@ -66,3 +66,22 @@ This unit adds the two pages an author starts from. The project Home (`/projects
 - [x] The Studio's code is not in the initial chunk; the initial bundle grows by the shell's additions only (build: 577.61 kB at SHL-25's tip, 578.99 kB after).
 - [x] Component styles stay under the 4 kB `anyComponentStyle` budget (the production build reports no style warning).
 - [x] `npm run lint`, `npm test -w @bbartolome/scriba-web` and `NG_BUILD_MAX_WORKERS=1 npm run build` exit 0, and the touched e2e specs pass.
+
+## Rework after the review of dc3a350
+
+The review's changes are in their own commits on `unit/SHL-26`; `plans/SHL-26.md` section 5 has the commit for each item and its check. What changed in the behaviour this unit specifies:
+
+- **Landscape phone (844 by 390).** The phone's styles follow the `.phone` class, so a landscape phone gets the sheet, and on a short screen the sheet's composer scrolls instead of covering the chat's New conversation row (studio-phone).
+- **Switch.** Home, the writing view and the palette read only the active book. A project switch re-reads it, even for the same id, and drops any earlier reply (book-state B6, B7).
+- **Tablet.** Below 1040 px the writing view is one column: the reading keeps at least 420 px, the chapters are a row above it, and the assistant sits below it (studio-tablet at 768 by 1024 and 600 by 960).
+- **Wide agent diff.** The diff scrolls in its own box and does not widen the chat (chat-page V5).
+- **Phone sheet.** Escape closes it wherever focus is, focus stays in it after Send or a tap, and the page behind does not scroll while it is open (writing-page W20 to W22; studio-phone landscape).
+- **`?path=` that is not a chapter.** The page shows "Chapter not found." with a link to the first chapter, and a project change drops the path (writing-page W23 to W26).
+- **Computer.** The assistant column scrolls within the window's height, and its latest turn stays in view (writing-page W27; studio-desktop).
+- **Continue writing.** Opens the chapter last read in this project, if it still exists, else the first chapter (home-page HP2 to HP4; writing-page W28).
+- **Chapter title.** The first level-one heading after front matter, as plain text, taken from the Markdown lexer, so a setext heading counts and a comment or a fence does not. One front-matter stripper serves the title and the Markdown preview, so a leading `---` scene break hides no heading (front-matter F1 to F6; chapter-title T8 to T12).
+- **Chapter chips.** Pills 44 px tall, with the number and the title spaced apart (studio-tablet).
+
+The rework supersedes these Decisions lines: the phone sheet's Escape is handled at the document, not on the aside (D11 in the plan, now D24); the title rule is the lexer's heading (the Decisions line on chapter titles).
+
+The front matter's `unblocks: [SHL-27]` names a unit whose file is on the sibling branch `unit/SHL-27`, not in this branch's `units/` folder.

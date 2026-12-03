@@ -102,3 +102,41 @@ Defects the shots found and that were fixed: the phone sheet covered the top bar
 - Real devices: no iOS or Android device was used. The sheet's safe-area inset and the 16 px rule are checked in CSS and in a 390 by 844 viewport only.
 - Real model: the embedded chat runs against the test double of the API; no model answered. The e2e library's default provider is unreachable, so the not-connected path is exercised against the real API in the screenshots. The four not-connected codes are checked in unit tests (HP10, W12), not against a real Ollama or another real provider.
 - Browser: the cached Playwright Chromium was used (the default lookup). `/opt/pw-browsers/chromium` named in the brief does not exist on this machine, and `playwright install` was not run.
+
+## 5. Rework after the review of dc3a350
+
+A fresh review of `dc3a350` found nine problems. Each was fixed in its own commit on `unit/SHL-26`, with no history rewrite. Three follow-up items came after the first pass: the landscape composer, the chip shape, and this record. The numbers in sections 3 and 4 are from before the rework; the figures below replace them.
+
+| Item | Fix | Commit | Check |
+|---|---|---|---|
+| 1 Landscape phone, 844 by 390 | Phone styles follow the `.phone` class, not a width query | `30ee3c4` | `studio-phone.e2e.ts`, landscape case |
+| 2 Switch shows the previous book | The book is read only while it is the active one; `project-switched` re-reads, even for the same id, and bumps the generation | `f6d5b38` | `book-state.spec.ts` B6, B7 (both fail on the old code) |
+| 3 Tablet reading 0 px | One column below 1040 px; the reading keeps at least 420 px | `8dc6e60` | `studio-tablet.e2e.ts` at 768 by 1024 and 600 by 960 |
+| 4 Wide agent diff | `.chat` and turns are `minmax(0, 1fr)`; the diff scrolls in its own box | `eb5a506` | `chat-page.spec.ts` V5 |
+| 5 Phone sheet focus, Escape, scroll | Escape at document level while open; `tabindex="-1"` on the aside; focus back into the sheet after Send or a tap; page scroll locked while open | `c575ace` | `writing-page.spec.ts` W20 to W22; landscape e2e |
+| 6 `?path` that is not a chapter | "Chapter not found." with a link to the first chapter; a project change drops the path | `daf2ee3` | `writing-page.spec.ts` W23 to W26 |
+| 7 Assistant column scroll | `max-height: calc(100dvh - 88px)`, `overflow: auto`; the latest turn kept in view | `aa2a08e` | W27; `studio-desktop.e2e.ts` (new) |
+| 8 "Pick up where you left off" | The last chapter is remembered per project (`last-chapter.ts`, guarded); Continue writing opens it, else the first chapter | `9606187` | `home-page.spec.ts` HP2 to HP4; `writing-page.spec.ts` W28 |
+| 9 Chapter title | One front-matter stripper (`shell/front-matter.ts`) shared with `MarkdownPreview`; the title is the first depth-1 heading from the `marked` lexer, as plain text; `marked` 18.2.0 is a web dependency | `dbe9d65` | `front-matter.spec.ts` F1 to F6; `chapter-title.spec.ts` T8 to T12 |
+| Test isolation | The Home spec clears `localStorage` per test | `daf5d55` | `home-page.spec.ts` |
+| A Landscape composer over the New conversation row | Under `max-height: 500px`, inside the phone sheet, the embedded composer is static through `--chat-composer-position` | `90bdd19` | `studio-phone.e2e.ts`: New conversation uncovered at its top, middle and bottom edges |
+| B Chapter chips read "1One" and render near-circular | Chips are pills 44 px tall (`box-sizing: border-box`), a flex row with the number and title spaced; phone chips are border-box too | `0d259f9` | `studio-tablet.e2e.ts`: chip 44 px or less and wider than tall, gap of at least 4 px |
+
+Decisions added by the rework:
+- **D22 Short phone sheet.** Under `max-height: 500px` the sheet's composer scrolls with the chat instead of sticking (`writing-page.ts`, `chat-panel.ts`). The sheet is 88dvh and on a 390 px high landscape phone its content is taller, so the sticky composer covered the New conversation row. Send sits at the bottom edge there and is reached by scrolling the sheet. Portrait keeps the sticky composer (D18).
+- **D23 Chapter chips are pills.** The chip's 44 px minimum was content-box, so with its padding and border it rendered 66 px tall and nearly square, and the `display: block` tablet rule dropped the number's gap. Border-box sizing and a flex row fix both.
+- **D24 Escape at document level.** While the sheet is open, Escape closes it wherever focus is. This supersedes D11's `keydown.escape` on the aside, which a Send or a tap on text could take focus away from.
+
+Verification on the final tree (`0d259f9` plus this record):
+- `npm run lint`: exit 0, including `prettier --check .`.
+- `npm test -w @bbartolome/scriba-web`: exit 0, 99 files, 751 tests pass. No unit test was added in the last items; their checks are in e2e.
+- `NG_BUILD_MAX_WORKERS=1 npm run build`: exit 0. Initial bundle 579.09 kB raw and 147.67 kB transfer (`main` 254.37 and 58.31). Before items A and B it was 579.09 and 147.63; at SHL-25's tip 577.61 and 147.41.
+- Full e2e before items A and B: 50 passed, 1 skipped, exit 0 (46 and 1 before the rework; the four new cases are the tablet pair, the desktop case and the landscape phone case). After A and B: `studio-phone`, `studio-tablet` and `studio-desktop` pass, 5 cases. The other specs were not re-run after A and B: A changes the composer only under the phone sheet's short-screen rule, and B changes only the Studio's chips.
+- Screenshots (throwaway spec, deleted, not committed): `/tmp/shl-26-shots/landscape-sheet.png` (844 by 390, the sheet) and `/tmp/shl-26-shots/tablet-writing.png` (768 by 1024, the writing view). Both viewed. The sheet shows the New conversation row and the "Send an intent" line uncovered, with Send at the bottom edge. The chips are pills with the number spaced from the title.
+
+Open after the rework:
+- The Home heading uses `ActiveBook.title`, which updates on `project-switched`, so the old title can show briefly after a switch.
+- Only Continue writing resumes the remembered chapter; the step links still open the first chapter.
+- The tablet e2e was not run against the pre-fix build.
+- jsdom applies `@media` rules at 1024 px, so the non-phone width checks are in e2e only.
+- The unit's front matter names `unblocks: [SHL-27]`. SHL-27's unit is on the sibling branch `unit/SHL-27`, not in this worktree.
