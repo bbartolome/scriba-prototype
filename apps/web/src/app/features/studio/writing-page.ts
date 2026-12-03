@@ -125,10 +125,6 @@ function messageOf(error: unknown): string {
       background: var(--mat-sys-secondary-container);
       color: var(--mat-sys-on-secondary-container);
     }
-    .chapter small,
-    .num {
-      color: var(--mat-sys-on-surface-variant);
-    }
     .chapter .name {
       overflow-wrap: anywhere;
     }
@@ -162,7 +158,10 @@ function messageOf(error: unknown): string {
     }
     .meta,
     .note,
-    .muted {
+    .muted,
+    .chapter small,
+    .num,
+    .prompts p {
       margin: 0;
       color: var(--mat-sys-on-surface-variant);
     }
@@ -214,8 +213,6 @@ function messageOf(error: unknown): string {
     }
     .prompts p {
       width: 100%;
-      margin: 0;
-      color: var(--mat-sys-on-surface-variant);
     }
     .link {
       display: inline-flex;
