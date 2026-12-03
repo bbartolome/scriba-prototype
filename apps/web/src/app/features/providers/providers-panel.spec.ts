@@ -35,7 +35,7 @@ const OLLAMA_DEFAULT = PROVIDERS_EXAMPLES.modelChoice;
 const CONTEXT_HINT =
   "The model's context length in tokens. Scriba uses it to budget a prompt; it is not sent to the provider.";
 const TIMEOUT_HINT =
-  'Milliseconds. 0 means 300000 (5 minutes), not no limit. A wait with no data also ends after 300000 even if you set more.';
+  'Milliseconds Scriba waits for the provider to answer, and between parts of an answer. 0 means 300000 (5 minutes), not no limit. Any other number is used as it is.';
 
 function root(fixture: ComponentFixture<unknown>): HTMLElement {
   return fixture.nativeElement as HTMLElement;
@@ -329,6 +329,13 @@ describe('providers panel', () => {
         'qwen2.5',
       ]);
       expect(select.value).toBe('llama3.1');
+      // Automatic takes the provider's own first model, which the sorted list does not show first (C2c).
+      expect(select.options[0]?.textContent.trim()).toBe(
+        'Automatic (the model the provider lists first)',
+      );
+      expect(formOf(fixture).textContent).toContain(
+        'The list is sorted by name. Automatic uses the first model the provider lists, which may not be the first one here.',
+      );
       expect(formOf(fixture).querySelector('input[name="model"]')).toBeNull();
       // The list loaded, so the form shows no explanation of a free-text model.
       for (const explanation of [

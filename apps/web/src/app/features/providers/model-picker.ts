@@ -50,6 +50,7 @@ export type ModelListState =
             }
           </select>
         </mat-form-field>
+        <p class="note">{{ texts.autoNote }}</p>
       }
       @case ('loading') {
         <mat-form-field>

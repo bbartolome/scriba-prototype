@@ -47,7 +47,9 @@ export const TEXTS = {
   saved: 'Saved.',
   save: 'Save',
   close: 'Close',
-  automatic: "Automatic (the provider's first listed model)",
+  automatic: 'Automatic (the model the provider lists first)',
+  autoNote:
+    'The list is sorted by name. Automatic uses the first model the provider lists, which may not be the first one here.',
   notListed: (model: string): string => `${model} (not listed)`,
   loadingModels: 'Loading models...',
   modelLabel: 'Model',
@@ -68,7 +70,7 @@ export const TEXTS = {
   maxTokensLabel: 'Max tokens',
   timeoutLabel: 'Timeout (ms)',
   timeoutHint:
-    'Milliseconds. 0 means 300000 (5 minutes), not no limit. A wait with no data also ends after 300000 even if you set more.',
+    'Milliseconds Scriba waits for the provider to answer, and between parts of an answer. 0 means 300000 (5 minutes), not no limit. Any other number is used as it is.',
   retriesLabel: 'Retries',
   wholeAtLeastOne: 'Enter a whole number of at least 1.',
   wholeAtLeastZero: 'Enter a whole number of at least 0.',
