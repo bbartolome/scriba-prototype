@@ -23,9 +23,7 @@ describe('PageFrame', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelectorAll('h1')).toHaveLength(1);
-    expect(root.querySelector('h1')?.textContent?.trim()).toBe(
-      'Writing tools',
-    );
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Writing tools');
     expect(root.querySelector('h1 + p')?.textContent?.trim()).toBe(
       'Jobs the assistant knows how to do.',
     );
