@@ -13,6 +13,8 @@ import {
 import { e2ePort, e2eOrigin } from './origin.js';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
+// Boots the built API on the port passed to it, as main.ts does on 8080 (see start-api.cjs).
+const apiStarter = fileURLToPath(new URL('./start-api.cjs', import.meta.url));
 const apiPort = e2ePort;
 const apiBase = e2eOrigin;
 const healthTimeoutMs = 60_000;
@@ -73,12 +75,11 @@ function buildWorkspaces(): void {
 }
 
 function startApi(library: string): ChildProcess {
-  return spawn(process.execPath, [join(repoRoot, 'apps/api/dist/main.js')], {
+  return spawn(process.execPath, [apiStarter, String(apiPort)], {
     cwd: repoRoot,
     env: {
       PATH: process.env.PATH ?? '',
       // SCRIBA_PORT sets the origins the API accepts and the setup URL, so it must name the port the suite uses.
-      SCRIBA_E2E_PORT: String(apiPort),
       SCRIBA_PORT: String(apiPort),
       SCRIBA_BOOKS_DIR: library,
       SCRIBA_PACKS_DIR: join(repoRoot, 'packages/packs'),
