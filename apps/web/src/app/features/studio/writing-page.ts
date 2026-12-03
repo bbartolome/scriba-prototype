@@ -174,9 +174,10 @@ function messageOf(error: unknown): string {
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
     }
+    /* The theme's tertiary palette is a saturated blue in dark mode; the secondary roles stay muted in both. */
     .warn {
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
+      background: var(--mat-sys-secondary-container);
+      color: var(--mat-sys-on-secondary-container);
     }
     .assistant-head {
       display: flex;
