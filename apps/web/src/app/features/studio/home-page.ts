@@ -137,6 +137,13 @@ function readyValue<T>(state: ReadState<T>): T | undefined {
       flex-wrap: wrap;
       gap: 8px;
     }
+    .empty {
+      display: grid;
+      gap: 8px;
+    }
+    .empty p {
+      margin: 0;
+    }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -211,10 +218,24 @@ function readyValue<T>(state: ReadState<T>): T | undefined {
             <button type="button" (click)="retry()">Try again</button>
           </p>
         } @else if (manuscript().status === 'ready' && chapterCount() === 0) {
-          <p class="muted">
-            Your book has no chapters yet. Add the first one in
-            <a [routerLink]="links.files">Edit pages and notes</a>.
-          </p>
+          <div class="empty">
+            <p class="muted">
+              Your book has no chapters yet. Ask the assistant to write the
+              first one, then accept its suggestion in
+              <a [routerLink]="links.review">Review</a>.
+            </p>
+            @if (assistantMissing()) {
+              <p class="muted">
+                The assistant needs an AI model first.
+                <a routerLink="/providers">Connect one in AI models</a>.
+              </p>
+            }
+            <p class="more">
+              <a class="pill" [routerLink]="links.write"
+                >Ask for the first chapter</a
+              >
+            </p>
+          </div>
         }
 
         <h2>What to do next</h2>
@@ -316,6 +337,11 @@ export class HomePage {
       ? state.message
       : 'Your book could not be read.';
   });
+
+  /** True when the assistant has no AI model, so a request to it cannot be answered yet. */
+  protected readonly assistantMissing = computed(
+    () => this.readiness.state() === 'not-connected',
+  );
 
   /** The facts the steps are decided by: `undefined` where a read has not answered. */
   private readonly facts = computed<HomeFacts>(() => ({

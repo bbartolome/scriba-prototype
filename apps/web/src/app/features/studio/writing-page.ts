@@ -29,11 +29,16 @@ import {
 import { ShellSkeleton } from '../../shell/skeleton';
 import { projectFilePath, readCopy } from '../../shell/project-store-copies';
 import { ChatPanel, type ChatDraft } from '../agent-loop/agent-loop.routes';
+import { ActiveBook } from '../../shell/active-book';
 import { BookState, type ReadState } from './book-state';
 import { fallbackTitleOf, headingOf } from './chapter-title';
 import { rememberChapter } from './last-chapter';
 import { changedPathsOf, eventProjectOf } from './studio-contract';
-import { promptsFor, type WritingPrompt } from './writing-prompts';
+import {
+  firstChapterPrompt,
+  promptsFor,
+  type WritingPrompt,
+} from './writing-prompts';
 
 /** The text of one chapter, and the path it is for. A reading for another path is never shown. */
 interface Reading {
@@ -353,7 +358,8 @@ function messageOf(error: unknown): string {
         } @else if (chapters().length === 0) {
           @if (projectLinks(); as links) {
             <p class="muted">
-              No chapters yet. <a [routerLink]="links.files">Add one</a>.
+              No chapters yet. The assistant can write the first one; accept it
+              in <a [routerLink]="links.review">Review</a>.
             </p>
           }
         }
@@ -442,7 +448,20 @@ function messageOf(error: unknown): string {
         } @else if (current() !== undefined) {
           <app-skeleton />
         } @else if (manuscript().status === 'ready') {
-          <p class="muted">This book has no chapters to read yet.</p>
+          <div>
+            <p class="muted">This book has no chapters to read yet.</p>
+            @if (readiness.state() === 'not-connected') {
+              <p class="muted">
+                The assistant needs an AI model first.
+                <a class="link" routerLink="/providers"
+                  >Connect one in AI models</a
+                >.
+              </p>
+            }
+            <button type="button" class="pill" (click)="askForFirstChapter()">
+              Ask for the first chapter
+            </button>
+          </div>
         } @else if (manuscript().status === 'loading') {
           <app-skeleton />
         }
@@ -520,6 +539,7 @@ export class WritingPage {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly book = inject(BookState);
+  private readonly activeBook = inject(ActiveBook);
   protected readonly readiness = inject(AssistantReadiness);
   private readonly devices = inject(DeviceClassService);
   private readonly route = inject(ActivatedRoute);
@@ -699,6 +719,15 @@ export class WritingPage {
   /** A suggestion chip puts its prompt in the message box. Nothing is sent. */
   protected suggest(prompt: WritingPrompt): void {
     this.draft.set({ text: prompt.prompt(this.displayTitle()) });
+  }
+
+  /**
+   * An empty book: the request for its first chapter goes in the message box, and the author sends it. On a phone the
+   * assistant sheet opens, so the request is seen.
+   */
+  protected askForFirstChapter(): void {
+    this.draft.set({ text: firstChapterPrompt(this.activeBook.title()) });
+    if (this.phone()) this.openSheet();
   }
 
   /** Retries the book's reads and the text on screen. */

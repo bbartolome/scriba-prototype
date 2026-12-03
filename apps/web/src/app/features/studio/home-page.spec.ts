@@ -233,11 +233,33 @@ describe('the project Home', () => {
     await vi.waitFor(() => {
       expect(textOf(harness)).toContain('Your book has no chapters yet.');
     }, LOAD_WAIT);
-    const link = Array.from(rootOf(harness).querySelectorAll('a')).find(
-      (anchor) => anchor.textContent?.trim() === 'Edit pages and notes',
-    );
-    expect(link?.getAttribute('href')).toBe('/projects/b1/files');
+    const links = Array.from(rootOf(harness).querySelectorAll('a'));
+    const hrefOf = (text: string) =>
+      links
+        .find((anchor) => anchor.textContent?.trim() === text)
+        ?.getAttribute('href');
+    // The next step is the assistant's first chapter, and its proposal is accepted in Review.
+    expect(hrefOf('Ask for the first chapter')).toBe('/projects/b1/write');
+    expect(hrefOf('Review')).toBe('/projects/b1/review');
+    expect(textOf(harness)).not.toContain('Edit pages and notes');
+    expect(textOf(harness)).not.toContain('AI model'.concat(' first'));
     expect(textOf(harness)).toContain('0 chapters');
+  });
+
+  it('HP6b a book with no chapters and no AI model says the assistant needs one, and links to AI models', async () => {
+    const { doubles, providers } = bookDoubles();
+    seedBook(doubles, { chapters: [], connected: false });
+    const harness = await renderRoute('/projects/b1/home', providers);
+
+    await vi.waitFor(() => {
+      expect(textOf(harness)).toContain(
+        'The assistant needs an AI model first.',
+      );
+    }, LOAD_WAIT);
+    const link = Array.from(rootOf(harness).querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Connect one in AI models',
+    );
+    expect(link?.getAttribute('href')).toBe('/providers');
   });
 
   it('HP7 a failed suggestions read is said, is retried, and claims no suggestion', async () => {

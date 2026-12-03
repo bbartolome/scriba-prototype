@@ -60,3 +60,12 @@ export function promptsFor(
   if (genrePack === 'nonfiction') return NONFICTION;
   return GENERAL;
 }
+
+/**
+ * The request that starts an empty book. The assistant writes the chapter as a proposal in the drafts folder, which the
+ * author accepts in Review; nothing is saved until then. Without a title the request names no book.
+ */
+export function firstChapterPrompt(title: string | undefined): string {
+  const book = title === undefined ? 'this book' : `"${title}"`;
+  return `Write the first chapter of ${book} as a new Markdown file in the drafts folder, so I can accept it in Review.`;
+}

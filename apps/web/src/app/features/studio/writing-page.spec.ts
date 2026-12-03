@@ -186,10 +186,53 @@ describe('the writing view: the outline and the reading page', () => {
         'This book has no chapters to read yet.',
       );
     }, LOAD_WAIT);
-    const add = Array.from(rootOf(harness).querySelectorAll('a')).find(
-      (link) => link.textContent?.trim() === 'Add one',
+    // The empty book names the assistant and where its proposal is accepted: Review, not the files.
+    const review = Array.from(rootOf(harness).querySelectorAll('a')).find(
+      (link) => link.textContent?.trim() === 'Review',
     );
-    expect(add?.getAttribute('href')).toBe('/projects/b1/files');
+    expect(review?.getAttribute('href')).toBe('/projects/b1/review');
+    expect(rootOf(harness).textContent).not.toContain('Add one');
+  });
+
+  it('W5b an empty book puts the request for its first chapter in the message box, and sends nothing', async () => {
+    const { doubles, providers } = setUp({
+      chapters: [],
+      genrePack: 'fiction',
+    });
+    const harness = await renderRoute('/projects/b1/write', providers);
+    await vi.waitFor(() => {
+      expect(
+        buttonsNamed(rootOf(harness), 'Ask for the first chapter'),
+      ).toHaveLength(1);
+    }, LOAD_WAIT);
+
+    buttonNamed(rootOf(harness), 'Ask for the first chapter').click();
+    await settle(harness);
+
+    const box = rootOf(harness).querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Intent"]',
+    );
+    expect(box?.value).toBe(
+      'Write the first chapter of "The Long Book" as a new Markdown file in the drafts folder, so I can accept it in Review.',
+    );
+    expect(
+      doubles.api.requests.filter((request) => request.method === 'POST'),
+    ).toEqual([]);
+  });
+
+  it('W5c an empty book with no AI model says so, and links to AI models', async () => {
+    const { providers } = setUp({ chapters: [], connected: false });
+    const harness = await renderRoute('/projects/b1/write', providers);
+    await vi.waitFor(() => {
+      expect(
+        buttonsNamed(rootOf(harness), 'Ask for the first chapter'),
+      ).toHaveLength(1);
+    }, LOAD_WAIT);
+
+    const link = Array.from(rootOf(harness).querySelectorAll('a')).find(
+      (anchor) => anchor.textContent?.trim() === 'Connect one in AI models',
+    );
+    expect(link?.getAttribute('href')).toBe('/providers');
   });
 
   it('W6 a changed file of the chapter on screen is read again, and so is a reconcile tick', async () => {
