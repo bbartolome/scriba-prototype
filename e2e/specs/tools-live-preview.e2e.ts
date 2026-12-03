@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type Request } from '@playwright/test';
+import { openYourOwn } from '../harness/tools-list.js';
 
 // TRG-15's running-app checks (unit lines 21 and 22). Plan: plans/TRG-15.md, section 4, step 8 and section 5.1.
 // The composed app the harness starts. The cold-open fixture goes into the library's user pack as `live_probe`, so
@@ -81,6 +82,7 @@ async function pendingFiles(library: string): Promise<string[]> {
 /** Opens the probe's Source tab, where the live panel sits beside the editor. */
 async function openProbeSource(page: Page): Promise<void> {
   await page.goto('/tools');
+  await openYourOwn(page);
   await page
     .locator(`li[data-tool="${PROBE}"][data-origin="user"] [data-open]`)
     .click();

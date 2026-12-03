@@ -2,6 +2,7 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { openYourOwn } from '../harness/tools-list.js';
 
 // TRG-05's running-app checks (unit lines 21 and 22). Plan: plans/TRG-05.md, section 4, tests T1 and T2.
 // The composed app the harness starts. The cold-open fixture goes into the library's user pack, which the
@@ -102,6 +103,7 @@ test('TRG-05 C1: one tool response drives the form and the node body', async ({
   const nodeBody = page.locator('section[aria-label="Node body"]');
 
   await page.goto('/tools');
+  await openYourOwn(page);
   await page
     .locator('li[data-tool="cold_open"][data-origin="user"] [data-open]')
     .click();
@@ -174,6 +176,7 @@ test('TRG-05 C2: the picker offers person entities only and takes a dropped pers
 
   await setUp(page);
   await page.goto('/tools');
+  await openYourOwn(page);
   await page
     .locator('li[data-tool="cold_open"][data-origin="user"] [data-open]')
     .click();

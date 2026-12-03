@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { e2eOrigin } from '../harness/origin.js';
+import { openYourOwn } from '../harness/tools-list.js';
 
 // TRG-16's running-app check (unit line 22). Plan: plans/TRG-16.md, section 4, step 9 and test E1.
 // The composed app the harness starts, with the mock OpenAI server behind the app default. The cold-open
@@ -118,6 +119,7 @@ test('TRG-16 E1: Try runs the tool through the mock model, shows the draft and i
     expect(defaulted.status()).toBe(200);
 
     await page.goto('/tools');
+    await openYourOwn(page);
     await page
       .locator('li[data-tool="cold_open"][data-origin="user"] [data-open]')
       .click();
