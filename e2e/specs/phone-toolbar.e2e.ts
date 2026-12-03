@@ -61,7 +61,7 @@ test('phone top bar fits 390 by 844 with the connection label showing, and the S
   page.on('pageerror', (error) => errors.push(error));
 
   // The home link is named for the open book, so it is found by its place in the top bar.
-  const home = page.locator('app-frame a[href="/"]');
+  const home = page.locator('app-frame a.home');
   const gear = page.getByRole('button', { name: 'Studio setup', exact: true });
   const label = page.locator('app-connection-status [data-state]');
 

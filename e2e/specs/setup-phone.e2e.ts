@@ -36,7 +36,7 @@ async function expectPhoneLayout(page: Page): Promise<void> {
 
   // The top bar is shown once. Its home link is named for the open book, so the link is found by its place.
   await expect(page.locator('app-frame header')).toHaveCount(1);
-  await expect(page.locator('app-frame a[href="/"]')).toHaveCount(1);
+  await expect(page.locator('app-frame a.home')).toHaveCount(1);
   await expect(page.getByText('This page needs a larger screen')).toHaveCount(
     0,
   );

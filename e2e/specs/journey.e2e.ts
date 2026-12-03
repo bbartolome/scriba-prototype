@@ -22,7 +22,7 @@ test('journey: setup, project from sample, agent run, accept change, manuscript'
     const errors: Error[] = [];
     page.on('pageerror', (error) => errors.push(error));
     await page.goto('/');
-    await expect(page.locator('app-frame a[href="/"]')).toBeVisible();
+    await expect(page.locator('app-frame a.home')).toBeVisible();
     expect(errors).toEqual([]);
     // Records the browser build in the run report (criterion 2, C2d).
     testInfo.annotations.push({
@@ -147,8 +147,8 @@ test('journey: setup, project from sample, agent run, accept change, manuscript'
       .click();
     await expect(page.getByText('Demo book: ok (active)')).toBeVisible();
     await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    // The new project is active, and the page lands in it.
-    await expect(page).toHaveURL(/\/projects\/demo-book\/chat$/);
+    // The new project is active, and the page lands in its Home (SHL-26).
+    await expect(page).toHaveURL(/\/projects\/demo-book\/home$/);
     const project = join(process.env.SCRIBA_E2E_LIBRARY!, 'demo-book');
     const yaml = await readFile(join(project, 'project.yaml'), 'utf8');
     expect(yaml).toMatch(/^title: Demo book$/m);

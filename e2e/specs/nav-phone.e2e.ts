@@ -58,7 +58,7 @@ async function openProject(page: Page): Promise<void> {
   // The first test leaves the project active on the shared server, so a second test has no Switch.
   if ((await switchButton.count()) > 0) {
     await switchButton.click();
-    await expect(page).toHaveURL(/\/projects\/nav-phone\/chat$/);
+    await expect(page).toHaveURL(/\/projects\/nav-phone\/home$/);
   } else {
     await page.goto('/projects/nav-phone/chat');
   }
@@ -75,7 +75,7 @@ test('the top bar shows at 390 by 844 and the page does not scroll sideways', as
   await expect(
     page.getByRole('button', { name: 'Studio setup', exact: true }),
   ).toBeVisible();
-  await expect(page.locator('app-frame a[href="/"]')).toBeVisible();
+  await expect(page.locator('app-frame a.home')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Go anywhere', exact: true }),
   ).toBeVisible();
@@ -98,7 +98,7 @@ test('the long title is cut with an ellipsis, and no button overlaps the home li
   await openProject(page);
 
   const viewport = page.viewportSize()!;
-  const home = page.locator('app-frame a[href="/"]');
+  const home = page.locator('app-frame a.home');
   const title = home.locator('.book');
   await expect(title).toHaveText(TITLE);
   const gear = page.getByRole('button', { name: 'Studio setup', exact: true });

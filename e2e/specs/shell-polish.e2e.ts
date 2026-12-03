@@ -87,9 +87,13 @@ test('criterion 2: Documented shortcuts open Go anywhere, move between places an
   await expect(palette(page)).toHaveCount(0);
 
   // The places are the open book's, then the app's, in route-table order. The Core gate page is not a place,
-  // so Alt+[ goes to the last place (About and shortcuts) and Alt+] to the first (Ask the assistant).
+  // so Alt+[ goes to the last place (About and shortcuts) and Alt+] to the first (Home: what to do next).
   await page.keyboard.press('Alt+BracketLeft');
   await expect(page).toHaveURL(/\/about$/);
+  await page.keyboard.press('Alt+BracketRight');
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/home$`));
+  await page.keyboard.press('Alt+BracketRight');
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/write$`));
   await page.keyboard.press('Alt+BracketRight');
   await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/chat$`));
   await page.keyboard.press('Alt+BracketRight');

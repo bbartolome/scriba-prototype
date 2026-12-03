@@ -575,7 +575,7 @@ test.describe('pwa', () => {
       // The server destroys every new socket, as a network failure does.
       server.setDown(true);
       await page.reload();
-      await expect(page.locator('app-frame a[href="/"]')).toBeVisible({
+      await expect(page.locator('app-frame a.home')).toBeVisible({
         timeout: 30_000,
       });
       await expect(page.getByText('Server unreachable')).toBeVisible({

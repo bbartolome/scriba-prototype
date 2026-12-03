@@ -113,7 +113,7 @@ async function activate(page: Page): Promise<void> {
   if ((await switchButton.count()) === 0) return;
   await expectReachable(switchButton);
   await switchButton.click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/chat$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/home$`));
 }
 
 /** Sets the theme the service reads at load (device-local, theme.ts). */
@@ -431,7 +431,7 @@ test('focus order: the top bar, from the Studio setup gear to Go anywhere', asyn
   // The top bar's controls in DOM order: the gear, the home link named for the book, and Go anywhere.
   const controls: Locator[] = [
     page.getByRole('button', { name: 'Studio setup', exact: true }),
-    page.locator('app-frame a[href="/"]'),
+    page.locator('app-frame a.home'),
     page.getByRole('button', { name: /^Go anywhere/ }),
   ];
 

@@ -53,7 +53,7 @@ test('the search box fits 390 by 844 and a result opens its file', async ({
   });
   await expectReachable(switchButton);
   await switchButton.click();
-  await expect(page).toHaveURL(/\/projects\/phone-search\/chat$/);
+  await expect(page).toHaveURL(/\/projects\/phone-search\/home$/);
 
   await page.goto('/projects/phone-search/files');
   const searchBox = page.getByRole('searchbox', {

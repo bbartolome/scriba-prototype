@@ -76,7 +76,7 @@ test('the version history of a draft fits 390 by 844 and shows a read-only diff'
   });
   await expectReachable(switchButton);
   await switchButton.click();
-  await expect(page).toHaveURL(/\/projects\/phone-history\/chat$/);
+  await expect(page).toHaveURL(/\/projects\/phone-history\/home$/);
 
   await page.goto('/projects/phone-history/files?path=drafts/ch1.md');
   const version = page

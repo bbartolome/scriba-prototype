@@ -103,7 +103,7 @@ async function activate(page: Page): Promise<void> {
   if ((await switchButton.count()) === 0) return;
   await expectReachable(switchButton);
   await switchButton.click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/chat$`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/home$`));
 }
 
 test.afterAll(async () => {

@@ -111,7 +111,7 @@ test('the review queue fits 390 by 844: list, diff, accept and reject work', asy
   });
   await expectReachable(switchButton);
   await switchButton.click();
-  await expect(page).toHaveURL(/\/projects\/phone-review\/chat$/);
+  await expect(page).toHaveURL(/\/projects\/phone-review\/home$/);
 
   // Go anywhere lists the open book's Review suggestions place, which opens the queue.
   const field = await openGoAnywhere(page);
