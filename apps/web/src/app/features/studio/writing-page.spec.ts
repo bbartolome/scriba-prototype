@@ -504,7 +504,7 @@ describe('the writing view on a phone', () => {
     expect(assistantOf(harness).hasAttribute('hidden')).toBe(true);
   });
 
-  it('W14 the chapters are chips with the current one marked, reading is the only mode, and the assistant is closed', async () => {
+  it('W14 the chapters are chips with the current one marked, Edit this page asks for editing, and the assistant is closed', async () => {
     const { providers } = setUp();
     const harness = await renderRoute('/projects/b1/write', providers);
     await vi.waitFor(() => {
@@ -513,14 +513,10 @@ describe('the writing view on a phone', () => {
     await tick(harness);
 
     expect(outlineOf(harness)[0]?.getAttribute('aria-current')).toBe('page');
-    expect(rootOf(harness).textContent).toContain(
-      'Reading only on a phone. Edit on a tablet or computer.',
+    const edit = Array.from(rootOf(harness).querySelectorAll('a')).find(
+      (link) => link.textContent?.trim() === 'Edit this page',
     );
-    expect(
-      Array.from(rootOf(harness).querySelectorAll('a')).some(
-        (link) => link.textContent?.trim() === 'Edit this page',
-      ),
-    ).toBe(false);
+    expect(edit?.getAttribute('href')).toContain('mode=edit');
     expect(buttonsNamed(rootOf(harness), 'Focus')).toHaveLength(0);
     expect(assistantOf(harness).hasAttribute('hidden')).toBe(true);
     expect(buttonNamed(rootOf(harness), 'Ask')).toBeDefined();

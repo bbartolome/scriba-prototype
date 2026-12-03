@@ -25,5 +25,6 @@ export type {
 } from './tool-call-view';
 export { unsavedTextGuard } from './unsaved-text';
 export { EditorLayout } from './editor-layout';
+export type { SaveState } from './markdown-editor';
 export { PageFrame } from './page-frame';
 export { PHONE_QUERY, PROJECT_CONTROL_STYLES } from './project-controls';

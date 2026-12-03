@@ -117,13 +117,10 @@ test('SHL-26 phone: Home, the writing view and the assistant sheet at 390 by 844
     await continueWriting.click();
     await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/write$`));
 
-    // Reading only: the note replaces the edit link, and Focus is not offered.
-    await expect(
-      page.getByText('Reading only on a phone. Edit on a tablet or computer.'),
-    ).toBeVisible();
+    // The phone opens a chapter for reading: Edit this page is offered, and Focus is not.
     await expect(
       page.getByRole('link', { name: 'Edit this page', exact: true }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Focus', exact: true }),
     ).toHaveCount(0);
@@ -217,6 +214,45 @@ async function isFullyUncovered(locator: Locator): Promise<boolean> {
   });
 }
 
+test('phone editing: Edit this page opens the chapter in the editor, and the typed text reaches the file', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  const project = join(process.env.SCRIBA_E2E_LIBRARY!, PROJECT);
+  await seed(project);
+  await signIn(page);
+  await activate(page);
+  await page.goto(`/projects/${PROJECT}/write?path=drafts%2Fch2.md`);
+
+  await page.getByRole('link', { name: 'Edit this page', exact: true }).click();
+  const source = page.getByRole('textbox', {
+    name: 'Markdown source for drafts/ch2.md',
+    exact: true,
+  });
+  await expectReachable(source);
+  await source.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type('Typed on a phone.');
+  await expect
+    .poll(() => readFile(join(project, 'drafts', 'ch2.md'), 'utf8'), {
+      timeout: 10_000,
+    })
+    .toBe(`${CH2}Typed on a phone.`);
+
+  const preview = page
+    .getByRole('group', { name: 'Edit or preview', exact: true })
+    .getByRole('button', { name: 'Preview', exact: true });
+  await expectReachable(preview);
+  await preview.click();
+  await expect(
+    page.locator('app-editor-layout app-markdown-preview'),
+  ).toContainText('Typed on a phone.');
+  await expectNoSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
 test.describe('a landscape phone (844 by 390, touch)', () => {
   test.use({
     viewport: { width: 844, height: 390 },
@@ -242,7 +278,7 @@ test.describe('a landscape phone (844 by 390, touch)', () => {
     await continueWriting.click();
     await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT}/write$`));
     await expect(
-      page.getByText('Reading only on a phone. Edit on a tablet or computer.'),
+      page.getByRole('link', { name: 'Edit this page', exact: true }),
     ).toBeVisible();
 
     const ask = page.getByRole('button', { name: 'Ask', exact: true });

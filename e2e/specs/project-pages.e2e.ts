@@ -269,16 +269,14 @@ for (const [name, viewport] of [
       expect(Math.min(...rowHeights)).toBeGreaterThanOrEqual(TOUCH_PX);
       await expectNoSidewaysScroll(page);
 
-      // The tap: the file is above the list, focused, and on screen. Reading only, with no editor on a phone.
+      // The tap: the file is above the list, focused, and on screen. For reading, with no editor until Edit this page.
       await tree.getByRole('link', { name: 'outline.md', exact: true }).click();
       const preview = page.locator('app-files-page section.preview');
       await expect(preview).toHaveClass(/open/);
       await expect(preview).toBeFocused();
       await expect(preview).toBeInViewport();
       await expect(
-        page.getByText(
-          'Reading only on a phone. Edit on a tablet or computer.',
-        ),
+        page.getByRole('button', { name: 'Edit this page', exact: true }),
       ).toBeVisible();
       await expect(page.locator('app-editor-layout')).toHaveCount(0);
       await expect(

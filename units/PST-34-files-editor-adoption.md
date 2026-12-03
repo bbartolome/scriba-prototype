@@ -13,7 +13,7 @@ unblocks: []
 
 ## Decisions
 - Opening a file: on desktop and tablet, the Shell's CodeMirror 6 editor with **direct save** through the file API `write` carrying `baseHash` (the `hash` from the last read or successful save); `PROJECT_WRITE_CONFLICT` shows the stale-base warning. **Until Shell `phase:editor` lands, files open read-only in the Shell's Markdown preview**; adopt the editor in a follow-up PR when it lands (not blocking this unit).
-- On the `phone` device class the page switches to the read-only preview.
+- On the `phone` device class the page opens a file in the read-only preview. Revised on 2026-12-03 (owner request): Edit this page, or a `?mode=edit` link, opens it in the editor.
 
 ## Scope
 - The follow-up PR of PST-10's editor decision: on desktop and tablet, the Files page opens a file in the Shell's editor with direct save; a save sends `baseHash`; `PROJECT_WRITE_CONFLICT` shows the stale-base warning; on `phone` the read-only preview stays.
